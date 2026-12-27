@@ -111,14 +111,27 @@ def main():
         (folder / "tmtheme.xml").write_text(swap(code, {**colours, **syntax}))
         (folder / "theme.toml").write_text(f'[flavor]\ndark = "{name}"\nlight = "{name}"\n')
 
-    # The theme in use is a link to its theme.toml: keep the one that was picked.
+    # Keep the selected theme as a real file (no symlinks): read its name from
+    # the current copy or an older symlink, then write that theme's theme.toml.
     current = config / "theme.toml"
-    if not (current.is_symlink() and current.resolve().parent.parent == flavors.resolve() and current.exists()):
-        if current.exists() and not current.is_symlink():
-            current.rename(config / "theme.toml.bak")
-        current.unlink(missing_ok=True)
-        current.symlink_to(f"flavors/{DEFAULT}.yazi/theme.toml")
-    print(f"{len(THEMES)} themes; in use: {current.resolve().parent.stem}")
+    selected = None
+    if current.is_symlink():
+        try:
+            resolved = current.resolve()
+            if resolved.parent.parent == flavors.resolve():
+                selected = resolved.parent.name.removesuffix(".yazi")
+        except OSError:
+            pass
+    elif current.is_file():
+        match = re.search(r'^dark = "([^"]+)"', current.read_text(), re.M)
+        if match:
+            selected = match.group(1)
+    selected = selected if selected in THEMES else DEFAULT
+    if current.is_dir() and not current.is_symlink():
+        raise SystemExit(f"themes.py: {current} is a directory, remove it first")
+    current.unlink(missing_ok=True)
+    current.write_text((flavors / f"{selected}.yazi" / "theme.toml").read_text())
+    print(f"{len(THEMES)} themes; in use: {selected}")
 
 
 main()

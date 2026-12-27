@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Flexible dotfiles installer.
 #
-# Links configs into $HOME, with optional prompts to install missing tools,
+# Copies configs into $HOME, with optional prompts to install missing tools,
 # oh-my-zsh, Yazi plugins/themes and Helix's extra language tools. Nothing is
 # installed unless you say yes. Works on Linux and macOS.
 #
@@ -32,7 +32,7 @@
 #   --skip LIST            remove components from the selection
 #   --list                 list components and exit
 #   --yes, -y              answer yes to install prompts (uses defaults)
-#   --no-install           only link files; skip package/tool/plugin installs and local setup prompts
+#   --no-install           only copy config files; skip package/tool/plugin installs and local setup prompts
 #   --dry-run, -n          print what would happen; change nothing
 #   --help, -h             show this help
 #
@@ -224,29 +224,52 @@ backup_path() {
     fi
 }
 
-link_item() {
+copy_item() {
     local src=$1 dest=$2
     [ -e "$src" ] || [ -L "$src" ] || { warn "missing source: $src"; return 1; }
-    if [ -L "$dest" ] && [ "$(readlink "$dest")" = "$src" ]; then
-        printf 'ok     %s\n' "$dest"
-        return 0
+    if [ -L "$dest" ]; then
+        if [ "$DRY_RUN" = 1 ]; then
+            printf 'would replace symlink %s with a copy of %s\n' "$dest" "$src"
+            return 0
+        fi
+        rm -f -- "$dest"
     fi
-    if [ "$DRY_RUN" = 1 ]; then
-        printf 'would link %s -> %s\n' "$dest" "$src"
-        return 0
-    fi
-    mkdir -p "$(dirname -- "$dest")" || return 1
-    if [ -e "$dest" ] || [ -L "$dest" ]; then
-        if [ -L "$dest" ]; then
-            rm -f -- "$dest"
-        elif [ -f "$src" ] && [ -f "$dest" ] && cmp -s "$src" "$dest"; then
-            rm -f -- "$dest"
-        else
+    if [ -f "$src" ]; then
+        if [ -f "$dest" ] && [ ! -L "$dest" ] && cmp -s "$src" "$dest"; then
+            printf 'ok     %s\n' "$dest"
+            return 0
+        fi
+        if [ "$DRY_RUN" = 1 ]; then
+            printf 'would copy %s -> %s\n' "$src" "$dest"
+            return 0
+        fi
+        mkdir -p "$(dirname -- "$dest")" || return 1
+        if [ -e "$dest" ]; then
             backup_path "$dest"
         fi
+        cp -p -- "$src" "$dest" || return 1
+        printf 'copy   %s -> %s\n' "$src" "$dest"
+        return 0
     fi
-    ln -sfn -- "$src" "$dest"
-    printf 'link   %s -> %s\n' "$dest" "$src"
+    if [ -d "$src" ]; then
+        if [ -d "$dest" ] && [ ! -L "$dest" ] && diff -rq "$src" "$dest" >/dev/null 2>&1; then
+            printf 'ok     %s\n' "$dest"
+            return 0
+        fi
+        if [ "$DRY_RUN" = 1 ]; then
+            printf 'would copy %s -> %s\n' "$src" "$dest"
+            return 0
+        fi
+        mkdir -p "$(dirname -- "$dest")" || return 1
+        if [ -e "$dest" ]; then
+            backup_path "$dest"
+        fi
+        cp -a -- "$src" "$dest" || return 1
+        printf 'copy   %s -> %s\n' "$src" "$dest"
+        return 0
+    fi
+    warn "unsupported source: $src"
+    return 1
 }
 
 write_generated() {
@@ -261,7 +284,9 @@ write_generated() {
         printf 'ok     %s\n' "$dest"
         return 0
     fi
-    if [ -e "$dest" ] || [ -L "$dest" ]; then
+    if [ -L "$dest" ]; then
+        rm -f -- "$dest"
+    elif [ -e "$dest" ]; then
         backup_path "$dest"
     fi
     mv -- "$src" "$dest"
@@ -502,42 +527,42 @@ configure_server_env() {
 }
 
 install_component_shell() {
-    link_item "$REPO/modules/shell/zshrc" "$TARGET_HOME/.zshrc"
-    link_item "$REPO/modules/shell/zshenv" "$TARGET_HOME/.zshenv"
-    link_item "$REPO/modules/shell/zshaliases" "$TARGET_HOME/.zshaliases"
-    link_item "$REPO/modules/shell/zshfns" "$TARGET_HOME/.zshfns"
-    link_item "$REPO/modules/shell/zshtips" "$TARGET_HOME/.zshtips"
-    link_item "$REPO/modules/shell/starship.toml" "$TARGET_HOME/.config/starship.toml"
+    copy_item "$REPO/modules/shell/zshrc" "$TARGET_HOME/.zshrc"
+    copy_item "$REPO/modules/shell/zshenv" "$TARGET_HOME/.zshenv"
+    copy_item "$REPO/modules/shell/zshaliases" "$TARGET_HOME/.zshaliases"
+    copy_item "$REPO/modules/shell/zshfns" "$TARGET_HOME/.zshfns"
+    copy_item "$REPO/modules/shell/zshtips" "$TARGET_HOME/.zshtips"
+    copy_item "$REPO/modules/shell/starship.toml" "$TARGET_HOME/.config/starship.toml"
     if [ -z "$NO_INSTALL" ]; then
         install_oh_my_zsh
     fi
 }
 
 install_component_git() {
-    link_item "$REPO/modules/git/gitconfig" "$TARGET_HOME/.gitconfig"
+    copy_item "$REPO/modules/git/gitconfig" "$TARGET_HOME/.gitconfig"
     configure_git_local
 }
 
 install_component_ghostty() {
-    link_item "$REPO/modules/ghostty/config.ghostty" "$TARGET_HOME/.config/ghostty/config.ghostty"
-    link_item "$REPO/modules/ghostty/ghostty.css" "$TARGET_HOME/.config/ghostty/ghostty.css"
+    copy_item "$REPO/modules/ghostty/config.ghostty" "$TARGET_HOME/.config/ghostty/config.ghostty"
+    copy_item "$REPO/modules/ghostty/ghostty.css" "$TARGET_HOME/.config/ghostty/ghostty.css"
 }
 
 install_component_helix() {
-    link_item "$REPO/modules/helix/config.toml" "$TARGET_HOME/.config/helix/config.toml"
-    link_item "$REPO/modules/helix/languages.toml" "$TARGET_HOME/.config/helix/languages.toml"
-    link_item "$REPO/modules/helix/keys.txt" "$TARGET_HOME/.config/helix/keys.txt"
-    link_item "$REPO/modules/helix/themes" "$TARGET_HOME/.config/helix/themes"
-    link_item "$REPO/shared/ignore" "$TARGET_HOME/.ignore"
+    copy_item "$REPO/modules/helix/config.toml" "$TARGET_HOME/.config/helix/config.toml"
+    copy_item "$REPO/modules/helix/languages.toml" "$TARGET_HOME/.config/helix/languages.toml"
+    copy_item "$REPO/modules/helix/keys.txt" "$TARGET_HOME/.config/helix/keys.txt"
+    copy_item "$REPO/modules/helix/themes" "$TARGET_HOME/.config/helix/themes"
+    copy_item "$REPO/shared/ignore" "$TARGET_HOME/.ignore"
 }
 
 install_component_yazi() {
     for f in yazi.toml keymap.toml init.lua package.toml helix-window.sh helix-workspace.sh; do
-        link_item "$REPO/modules/yazi/$f" "$TARGET_HOME/.config/yazi/$f"
+        copy_item "$REPO/modules/yazi/$f" "$TARGET_HOME/.config/yazi/$f"
     done
-    link_item "$REPO/shared/ignore" "$TARGET_HOME/.ignore"
+    copy_item "$REPO/shared/ignore" "$TARGET_HOME/.ignore"
     for p in live-search hide-junk recent; do
-        link_item "$REPO/modules/yazi/plugins/$p.yazi" "$TARGET_HOME/.config/yazi/plugins/$p.yazi"
+        copy_item "$REPO/modules/yazi/plugins/$p.yazi" "$TARGET_HOME/.config/yazi/plugins/$p.yazi"
     done
     if [ "$NO_INSTALL" = 1 ] || [ "$DRY_RUN" = 1 ]; then
         return 0
@@ -553,28 +578,28 @@ install_component_yazi() {
             fi
         fi
     else
-        warn "yazi/ya/python3 not all on PATH; skipped Yazi plugins/themes (link ~/.config/yazi files still done)"
+        warn "yazi/ya/python3 not all on PATH; skipped Yazi plugins/themes (copy ~/.config/yazi files still done)"
     fi
 }
 
 install_component_tmux() {
-    link_item "$REPO/modules/tmux/tmux.conf" "$TARGET_HOME/.config/tmux/tmux.conf"
-    link_item "$REPO/modules/tmux/help.txt" "$TARGET_HOME/.config/tmux/help.txt"
-    link_item "$REPO/modules/tmux/hx-session.sh" "$TARGET_HOME/.local/bin/hx-session"
-    link_item "$REPO/modules/tmux/hx-tests.sh" "$TARGET_HOME/.local/bin/hx-tests"
+    copy_item "$REPO/modules/tmux/tmux.conf" "$TARGET_HOME/.config/tmux/tmux.conf"
+    copy_item "$REPO/modules/tmux/help.txt" "$TARGET_HOME/.config/tmux/help.txt"
+    copy_item "$REPO/modules/tmux/hx-session.sh" "$TARGET_HOME/.local/bin/hx-session"
+    copy_item "$REPO/modules/tmux/hx-tests.sh" "$TARGET_HOME/.local/bin/hx-tests"
 }
 
 install_component_tools() {
-    link_item "$REPO/modules/tools/atuin/config.toml" "$TARGET_HOME/.config/atuin/config.toml"
-    link_item "$REPO/modules/tools/btop/btop.conf" "$TARGET_HOME/.config/btop/btop.conf"
-    link_item "$REPO/modules/tools/htop/htoprc" "$TARGET_HOME/.config/htop/htoprc"
-    link_item "$REPO/modules/tools/glow/glow.yml" "$TARGET_HOME/.config/glow/glow.yml"
-    link_item "$REPO/modules/tools/opencode/cli.json" "$TARGET_HOME/.config/opencode/cli.json"
+    copy_item "$REPO/modules/tools/atuin/config.toml" "$TARGET_HOME/.config/atuin/config.toml"
+    copy_item "$REPO/modules/tools/btop/btop.conf" "$TARGET_HOME/.config/btop/btop.conf"
+    copy_item "$REPO/modules/tools/htop/htoprc" "$TARGET_HOME/.config/htop/htoprc"
+    copy_item "$REPO/modules/tools/glow/glow.yml" "$TARGET_HOME/.config/glow/glow.yml"
+    copy_item "$REPO/modules/tools/opencode/cli.json" "$TARGET_HOME/.config/opencode/cli.json"
 }
 
 install_component_desktop() {
-    link_item "$REPO/modules/desktop/mimeapps.list" "$TARGET_HOME/.config/mimeapps.list"
-    link_item "$REPO/modules/desktop/tiling-assistant/layouts.json" "$TARGET_HOME/.config/tiling-assistant/layouts.json"
+    copy_item "$REPO/modules/desktop/mimeapps.list" "$TARGET_HOME/.config/mimeapps.list"
+    copy_item "$REPO/modules/desktop/tiling-assistant/layouts.json" "$TARGET_HOME/.config/tiling-assistant/layouts.json"
     if [ "$DRY_RUN" = 1 ]; then
         printf 'would write %s from gtk-3.0/bookmarks.in\n' "$TARGET_HOME/.config/gtk-3.0/bookmarks"
     else
@@ -588,8 +613,8 @@ install_component_desktop() {
     if [ "$(uname -s)" = Linux ] && have ghostty && have zsh; then
         apps=${XDG_DATA_HOME:-$TARGET_HOME/.local/share}/applications
         icons=${XDG_DATA_HOME:-$TARGET_HOME/.local/share}/icons/hicolor
-        link_item "$REPO/modules/desktop/linux/yazi.desktop" "$apps/yazi.desktop"
-        link_item "$REPO/modules/desktop/linux/yazi.png" "$icons/256x256/apps/yazi.png"
+        copy_item "$REPO/modules/desktop/linux/yazi.desktop" "$apps/yazi.desktop"
+        copy_item "$REPO/modules/desktop/linux/yazi.png" "$icons/256x256/apps/yazi.png"
         if [ "$DRY_RUN" = 0 ]; then
             have update-desktop-database && update-desktop-database "$apps" >/dev/null 2>&1 || true
             have gtk-update-icon-cache && gtk-update-icon-cache -qft "$icons" >/dev/null 2>&1 || true
@@ -597,26 +622,26 @@ install_component_desktop() {
     fi
 }
 
-link_dir_files() {
+copy_dir_files() {
     local dir=$1 destdir=$2 f
     [ -d "$dir" ] || return 0
     for f in "$dir"/*; do
         [ -f "$f" ] || continue
-        link_item "$f" "$destdir/$(basename "$f")"
+        copy_item "$f" "$destdir/$(basename "$f")"
     done
 }
 
 install_component_commands() {
-    link_dir_files "$REPO/modules/commands/bin" "$TARGET_HOME/.local/bin"
+    copy_dir_files "$REPO/modules/commands/bin" "$TARGET_HOME/.local/bin"
 }
 
 install_component_server() {
-    link_item "$REPO/modules/server/server.zsh" "$TARGET_HOME/.zshaliases.server"
+    copy_item "$REPO/modules/server/server.zsh" "$TARGET_HOME/.zshaliases.server"
     configure_server_env
 }
 
 install_component_harnesser() {
-    link_item "$REPO/modules/harnesser/profiles" "$TARGET_HOME/.config/harnesser/profiles"
+    copy_item "$REPO/modules/harnesser/profiles" "$TARGET_HOME/.config/harnesser/profiles"
 }
 
 install_editor_tools() {
@@ -647,7 +672,7 @@ while [ $# -gt 0 ]; do
             SKIP="${SKIP:+$SKIP,}${1#*=}"; shift ;;
         --list) list_components; exit 0 ;;
         --yes|-y) ASSUME_YES=1; shift ;;
-        --no-install|--links-only) NO_INSTALL=1; shift ;;
+        --no-install|--copy-only) NO_INSTALL=1; shift ;;
         --dry-run|-n) DRY_RUN=1; shift ;;
         --help|-h) usage; exit 0 ;;
         *) die "unknown option: $1 (try --help)" ;;
@@ -719,8 +744,8 @@ else
     fi
 fi
 
-# --- link configs ----------------------------------------------------------
-say "Linking configs into $TARGET_HOME"
+# --- copy configs ----------------------------------------------------------
+say "Installing configs into $TARGET_HOME"
 for c in $SELECTED; do
     printf -- '--- %s ---\n' "$c"
     "install_component_$c"

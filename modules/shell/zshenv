@@ -1,15 +1,25 @@
-# Personal zsh environment (dotfiles repo; installed by install.sh as a
-# symlink into the repo, so DOTFILES_DIR resolves to the repo itself).
-# Machine-local settings go in ~/.zshrc.local, secrets in ~/.zshenv.local.
+# Personal zsh environment (dotfiles repo; installed as a copy in ~/ or
+# linked into the repo). Machine-local settings go in ~/.zshrc.local, secrets
+# in ~/.zshenv.local.
 #
 # .zshenv is read by *every* zsh, including non-interactive ones. Environment
 # that a tool must see when it spawns a shell belongs here, not in ~/.zshrc:
 # .zshrc is interactive-only, so an editor or language server starting
 # `zsh -c ...` never sees anything exported there.
 
-# Resolve the dotfiles repo from this file's real path (we are a symlink).
-if [[ -z ${DOTFILES_DIR:-} ]]; then
-    DOTFILES_DIR=${${(%):-%x}:A:h:h}
+# Resolve the dotfiles repo from this file's real path when it is a symlink
+# into the repo; when the config is installed as a copy, use the checkout.
+if [[ -z ${DOTFILES_DIR:-} || ! -d "$DOTFILES_DIR/modules" ]]; then
+    _dotfiles_dir=${${(%):-%x}:A:h:h:h}
+    if [[ ! -d "$_dotfiles_dir/modules" ]]; then
+        if [[ -d "$HOME/projects/dotfiles/modules" ]]; then
+            _dotfiles_dir="$HOME/projects/dotfiles"
+        else
+            _dotfiles_dir="$HOME/.dotfiles"
+        fi
+    fi
+    DOTFILES_DIR=$_dotfiles_dir
+    unset _dotfiles_dir
 fi
 export DOTFILES_DIR
 

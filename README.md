@@ -49,7 +49,7 @@ cd ~/.dotfiles
 
 The installer is interactive: choose components, then confirm every package,
 oh-my-zsh, Yazi plugin/theme, Helix tool, Git identity and server setting.
-Re-running is safe; replaced files are backed up to `*.bak`.
+Configs are installed as copies (no symlinks); re-running is safe and replaced files are backed up to `*.bak`.
 
 After the variables above are filled, one-command non-interactive examples:
 
@@ -64,7 +64,7 @@ After the variables above are filled, one-command non-interactive examples:
 | `--all` / `--core` | Select every component / the common set |
 | `--components a,b` / `--skip a,b` | Pick or exclude components |
 | `--list` | List components |
-| `--no-install` | Link configs only; no package/tool installs |
+| `--no-install` | Copy configs only; no package/tool installs |
 | `--yes` | Accept installation prompts (non-interactive; fill variables first) |
 | `--dry-run` | Print planned actions; change nothing |
 | `DOTFILES_HOME=/path` | Target a different home directory |
