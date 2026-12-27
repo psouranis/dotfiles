@@ -1,7 +1,0 @@
-#!/bin/sh
-# workstation-lint: run ansible-lint on the workstation playbook.
-# Usage: workstation-lint [make args]
-# Runs `make -C "${WORKSTATION_REPO:-$HOME/projects/workstation}" lint` from any directory.
-set -eu
-repo=${WORKSTATION_REPO:-"$HOME/projects/workstation"}
-exec make -C "$repo" lint "$@"

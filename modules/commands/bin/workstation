@@ -1,0 +1,143 @@
+#!/usr/bin/env zsh
+# workstation: run workstation setup commands from any directory.
+# Usage: workstation [command] [args]
+# Without a command, opens a selection menu; `workstation help` lists every command.
+set -eu
+
+repo=${WORKSTATION_REPO:-$HOME/projects/workstation}
+
+usage() {
+    cat <<'EOF'
+Usage: workstation <command> [options]
+
+Runs workstation tasks from any directory (~/projects/workstation).
+
+Commands:
+  edit [path...]           Open the workstation repo (or a path in it) in Helix
+  config                   Copy dotfiles configs and command wrappers into the home directory
+  sync [--report|--apply]  Record package drift, commit and push (default: all three)
+  run                      Apply the workstation Ansible playbook (asks for sudo)
+  dry                      Show what the playbook would change (check mode)
+  check                    Ansible syntax check plus Katopsi blueprint check
+  lint                     Run ansible-lint
+  only TAGS=...            Run selected tags, e.g. workstation only TAGS=desktop
+  tags                     List available tags
+  manual                   Open the Katopsi blueprint preview on this machine
+  blueprint                Build the static blueprint into site/
+  publish                  Build the blueprint and publish it to Gitea Pages
+  test [--full]            Prove a fresh install in a clean Debian container
+  help                     Show this help
+
+Run `workstation` without a command for the selection menu.
+Aliases: wedit, wconfig, wsync, wrun, wdry, wcheck, wlint, wonly, wtags,
+wmanual, wblueprint, wpublish, wtest.
+EOF
+}
+
+edit_repo() {
+    if (( $# == 1 )) && [[ $1 == (-h|--help) ]]; then
+        print -r -- "Usage: workstation edit [path...] — open the repo (or a path in it) in Helix"
+        return 0
+    fi
+    if (( $# == 0 )); then
+        exec hx "$repo"
+    fi
+    local args=() arg
+    for arg in "$@"; do
+        if [[ $arg == /* || $arg == ~* || -e $arg ]]; then
+            args+=("$arg")
+        elif [[ -e "$repo/$arg" ]]; then
+            args+=("$repo/$arg")
+        else
+            args+=("$arg")
+        fi
+    done
+    exec hx "${args[@]}"
+}
+
+sync_repo() {
+    local target=sync-push
+    case ${1:-} in
+        --report|--dry-run) target=sync; shift ;;
+        --apply) target=sync-apply; shift ;;
+        -h|--help)
+            print -r -- "Usage: workstation sync [--report|--apply]"
+            print -r -- "  default   record drift, commit and push"
+            print -r -- "  --report  show drift only"
+            print -r -- "  --apply   record drift without committing"
+            return 0 ;;
+    esac
+    exec make -C "$repo" "$target" "$@"
+}
+
+test_repo() {
+    local target=test
+    case ${1:-} in
+        --full) target=test-full; shift ;;
+        -h|--help)
+            print -r -- "Usage: workstation test [--full] — clean-container install test"
+            return 0 ;;
+    esac
+    exec make -C "$repo" "$target" "$@"
+}
+
+if (( $# > 0 )); then
+    cmd=$1
+    shift
+else
+    choices=(
+        "edit       Open the workstation repo (or a file) in Helix"
+        "config     Copy dotfiles configs and command wrappers into the home directory"
+        "sync       Record package drift, commit and push"
+        "run        Apply the workstation playbook (asks for sudo)"
+        "dry        Show what the playbook would change"
+        "check      Ansible syntax check plus Katopsi blueprint check"
+        "lint       Run ansible-lint"
+        "manual     Open the Katopsi blueprint preview"
+        "blueprint  Build the static blueprint into site/"
+        "publish    Build and publish the blueprint to Gitea Pages"
+        "only       Run selected tags (asks for TAGS=...)"
+        "tags       List available tags"
+        "test       Clean-container install test"
+        "help       Show help"
+    )
+    selection=
+    if [[ -t 0 && -t 1 ]]; then
+        if (( $+commands[fzf] )); then
+            selection=$(print -l -- "${choices[@]}" | fzf --prompt='workstation> ' --height=40% --reverse --border --header='Select a command (Esc to cancel)') || exit 0
+        else
+            PS3='workstation> '
+            select selection in "${choices[@]}"; do
+                [[ -n ${selection:-} ]] && break
+            done
+        fi
+    fi
+    if [[ -z ${selection:-} ]]; then
+        usage
+        exit 0
+    fi
+    cmd=${selection%% *}
+    if [[ $cmd == only ]]; then
+        print -n -u2 "TAGS (e.g. desktop or docker): "
+        read -r tags
+        if [[ -z ${tags:-} ]]; then
+            exit 0
+        fi
+        exec make -C "$repo" only TAGS="$tags"
+    fi
+fi
+
+case $cmd in
+    help|-h|--help) usage ;;
+    edit) edit_repo "$@" ;;
+    sync) sync_repo "$@" ;;
+    test) test_repo "$@" ;;
+    config|run|dry|check|lint|manual|blueprint|publish|tags)
+        exec make -C "$repo" "$cmd" "$@" ;;
+    only)
+        exec make -C "$repo" only "$@" ;;
+    *)
+        print -u2 -- "workstation: unknown command: $cmd"
+        usage >&2
+        exit 2 ;;
+esac

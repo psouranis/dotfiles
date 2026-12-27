@@ -1,7 +1,0 @@
-#!/bin/sh
-# workstation-config: copy dotfiles configs and command wrappers into the home directory (fast; no sudo).
-# Usage: workstation-config [make args]
-# Runs `make -C "${WORKSTATION_REPO:-$HOME/projects/workstation}" config` from any directory.
-set -eu
-repo=${WORKSTATION_REPO:-"$HOME/projects/workstation"}
-exec make -C "$repo" config "$@"
