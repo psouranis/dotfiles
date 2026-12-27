@@ -70,6 +70,17 @@ After the variables above are filled, one-command non-interactive examples:
 | `DOTFILES_HOME=/path` | Target a different home directory |
 | `DOTFILES_NO_INSTALL=1` | Same as `--no-install` |
 
+## Secrets check
+
+Enable the tracked pre-commit hook after cloning:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+CI runs the same scan on every push and pull request. Full local scans:
+`./scripts/secret-scan.py` or `./scripts/secret-scan.py --history`.
+
 ## Components
 
 | Component | Installs |

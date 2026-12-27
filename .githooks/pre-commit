@@ -1,0 +1,5 @@
+#!/bin/sh
+# Block commits containing likely secrets. CI runs the same scan.
+set -eu
+root=$(git rev-parse --show-toplevel)
+exec python3 "$root/scripts/secret-scan.py" --staged
