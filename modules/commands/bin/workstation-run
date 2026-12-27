@@ -1,0 +1,7 @@
+#!/bin/sh
+# workstation-run: apply the workstation Ansible playbook (asks for sudo once).
+# Usage: workstation-run [make args]
+# Runs `make -C "${WORKSTATION_REPO:-$HOME/projects/workstation}" run` from any directory.
+set -eu
+repo=${WORKSTATION_REPO:-"$HOME/projects/workstation"}
+exec make -C "$repo" run "$@"

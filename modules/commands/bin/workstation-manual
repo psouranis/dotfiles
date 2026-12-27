@@ -1,0 +1,7 @@
+#!/bin/sh
+# workstation-manual: open the workstation Katopsi blueprint preview.
+# Usage: workstation-manual [make args]
+# Runs `make -C "${WORKSTATION_REPO:-$HOME/projects/workstation}" manual` from any directory.
+set -eu
+repo=${WORKSTATION_REPO:-"$HOME/projects/workstation"}
+exec make -C "$repo" manual "$@"
