@@ -81,12 +81,15 @@ git config core.hooksPath .githooks
 CI runs the same scan on every push and pull request. Full local scans:
 `./scripts/secret-scan.py` or `./scripts/secret-scan.py --history`.
 
+Global Git hooks (Gitea sync checks and Git LFS) live in `modules/git/hooks`;
+point `core.hooksPath` in `~/.gitconfig.local` at that folder to use them.
+
 ## Components
 
 | Component | Installs |
 | --- | --- |
 | `shell` | zsh config, aliases, functions, tips, Starship |
-| `git` | base `~/.gitconfig` (identity goes in `~/.gitconfig.local`) |
+| `git` | base `~/.gitconfig` and global hooks in `modules/git/hooks` (identity and `core.hooksPath` go in `~/.gitconfig.local`) |
 | `ghostty` | Ghostty config and CSS |
 | `helix` | Helix config, keys, themes and `.ignore` |
 | `yazi` | Yazi config, keymaps, local plugins, themes and `.ignore` |

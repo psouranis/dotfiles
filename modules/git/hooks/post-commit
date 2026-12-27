@@ -1,0 +1,20 @@
+#!/bin/sh
+# Global post-commit: push the branch to Gitea at once, so the other machine
+# has it. GitHub (and anything that deploys from it) is pushed by hand,
+# unless the repo opts in: git config hooks.pushAll true (pushes to every
+# push URL of the branch's remote).
+. "$(dirname "$0")/lib.sh"
+if url=$(gitea_url) && branch=$(current_branch); then
+    if [ "$(git config --bool hooks.pushAll)" = true ]; then
+        # Every remote, each with its own push refspec (this repo: the umbrella as llm/main, GitHub as main).
+        rc=0; out=""
+        for r in $(git remote); do
+            o=$(timeout 60 git push -q "$r" 2>&1) || { rc=1; out="$o"; }
+        done
+        [ "$rc" -eq 0 ] || echo "git: push to Gitea failed ($(printf %s "$out" | tail -1)); the next commit retries" >&2
+    else
+        out=$(timeout 60 git push -q "$url" "HEAD:refs/heads/$(gitea_branch "$branch")" 2>&1) \
+            || echo "git: push to Gitea failed ($(printf %s "$out" | tail -1)); the next commit retries" >&2
+    fi
+fi
+run_local_hook post-commit "$@"

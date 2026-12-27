@@ -1,0 +1,17 @@
+#!/bin/sh
+# Global pre-commit: keeps the laptop and the server in step through Gitea.
+# Refuses a commit on top of a stale branch (the other machine pushed first),
+# so the two copies never diverge. Offline, the commit goes ahead locally.
+. "$(dirname "$0")/lib.sh"
+if url=$(gitea_url) && branch=$(current_branch); then
+    ref="refs/heads/$(gitea_branch "$branch")"
+    if timeout 15 git fetch -q "$url" "$ref" 2>/dev/null; then
+        if [ -n "$(git rev-list HEAD..FETCH_HEAD 2>/dev/null)" ]; then
+            echo "git: Gitea's $branch has newer commits. Run: git pull --rebase --autostash $url $ref   then commit again." >&2
+            exit 1
+        fi
+    elif ! timeout 15 git ls-remote -q "$url" >/dev/null 2>&1; then
+        echo "git: Gitea unreachable: committing locally; the next commit pushes it" >&2
+    fi   # else: the branch is new to Gitea, nothing to compare
+fi
+run_local_hook pre-commit "$@"
