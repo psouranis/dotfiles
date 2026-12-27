@@ -513,7 +513,6 @@ configure_server_env() {
         printf '# Local server/personal settings (not tracked).\n'
         printf 'SERVER_HOST=%s\n' "$(shell_quote "$host")"
         printf 'SERVER_REPOS=%s\n' "$(shell_quote "$repos")"
-        [ -n "$repos" ] && printf 'WORKSTATION_REPO=%s\n' "$(shell_quote "$repos/workstation")"
         [ -n "$repos" ] && printf 'ML_WORKSPACE_REPO=%s\n' "$(shell_quote "$repos/ml-workspace")"
         [ -n "$repos" ] && printf 'PYTOOLS_DIR=%s\n' "$(shell_quote "$repos/pytools")"
         printf 'OVERLEAF_URL=%s\n' "$(shell_quote "$overleaf")"

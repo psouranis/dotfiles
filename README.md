@@ -21,7 +21,7 @@ the installer and by the command itself.
 | `~/.gitconfig.local` | `user.name`, `user.email`; optional `credential.helper`, `core.hooksPath`, `hooks.gitea` | `git` component; prompted interactively, or set `GIT_NAME`/`GIT_EMAIL` |
 | `~/.config/dotfiles/server.env` | `SERVER_HOST` | `hl`, `dps`/`dsh`/`dlogs -H`, SFTP desktop bookmark |
 | | `SERVER_REPOS` | `rssify` |
-| | `WORKSTATION_REPO`, `ML_WORKSPACE_REPO`, `PYTOOLS_DIR`, `OVERLEAF_URL` | server aliases (`wrun`, `wdry`, `wsync`, `mlup`, `pdfd`, `ov`) |
+| | `ML_WORKSPACE_REPO`, `PYTOOLS_DIR`, `OVERLEAF_URL` | optional server aliases (`mlup`, `pdfd`, `ov`) |
 | | `GITHUB_USER`, `GITEA_API`, `GITEA_ORG`, `GITEA_SSH` | `mkrepo`, `gitboth` |
 | `~/.zshenv.local` | `GITHUB_TOKEN`, `GITEA_TOKEN` | `mkrepo`, `gitboth`; **never commit** |
 | `~/.config/harnesser/` | `local-llm.key`, `mem0-api-key`, `services.json` | `harnesser` local model, memory MCP and service sync; **never commit** |
