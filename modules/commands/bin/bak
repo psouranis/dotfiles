@@ -1,0 +1,30 @@
+#!/usr/bin/env zsh
+# Copy a file or folder to a dated backup next to it, before editing it.
+# Usage: bak <file|folder> [...]
+# Instead of: cp *.bak*, cp *.orig*, cp *.old*
+#
+# Description:
+#   The copy is <name>.bak-<date>-<time>, with the same permissions and
+#   dates (cp -a), so several backups never overwrite each other. To go
+#   back: mv the copy over the original.
+#
+# Arguments:
+#   <file|folder>  what to copy; give several to back them all up
+#
+# Examples:
+#   bak ~/.ssh/config
+#       -> ~/.ssh/config.bak-20261030-1842
+#   bak docker-compose.yml .env
+#       both, with the same time stamp
+#
+# Section: Files and folders
+
+if (( ! $# )); then
+    echo "usage: bak <file|folder> [...]" >&2
+    return 1
+fi
+local f stamp=$(date +%Y%m%d-%H%M)
+for f; do
+    f=${f%/}
+    cp -a -- "$f" "$f.bak-$stamp" && print -r -- "$f -> $f.bak-$stamp"
+done

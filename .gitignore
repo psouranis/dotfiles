@@ -1,0 +1,33 @@
+# Generated OpenCode profiles live in ~/.harnesser/opencode/<id>, never here.
+# Only hand-authored sources belong in this repo.
+
+# Vendored third-party plugins: re-fetched by `harn catalog update`,
+# sources recorded in harnesser/catalog/manifest.json
+harnesser/catalog/plugins/ponytail/
+harnesser/catalog/plugins/superpowers/
+
+# Build and dependency output
+node_modules/
+target/
+dist/
+__pycache__/
+*.pyc
+
+# Never commit secrets, even by accident
+*.key
+*.pem
+*local-llm.key
+.env
+*.env
+.env.*
+!.env.example
+.zshenv.local
+.zshrc.local
+service.json
+*secrets*
+*api-key*
+*.bak
+*.bak-*
+
+# Personal installer config (create under ~/.config/dotfiles instead)
+server.env

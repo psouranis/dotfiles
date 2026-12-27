@@ -1,0 +1,29 @@
+#!/usr/bin/env zsh
+# Share a folder over HTTP, to your other devices on the tailnet.
+# Usage: serve [port] [folder]
+# Instead of: python3 -m http.server*, python -m http.server*
+#
+# Description:
+#   Read-only web page of the folder's files, reachable only over
+#   Tailscale (it listens on this laptop's tailnet address; on
+#   127.0.0.1 when Tailscale is off). Open the printed address on the
+#   phone or another computer. ctrl-c stops it.
+#
+# Arguments:
+#   [port]      default 8000
+#   [folder]    default: the current one
+#
+# Examples:
+#   serve
+#       share this folder on port 8000
+#   serve 9000 ~/Downloads
+#       share Downloads on port 9000
+#
+# Section: Network
+
+local port=${1:-8000} dir=${2:-.} ip
+ip=$(tailscale ip -4 2>/dev/null)
+ip=${ip%%$'\n'*}
+[[ -n $ip ]] || ip=127.0.0.1
+print -r -- "Serving ${dir:A} at http://$ip:$port/ (and http://$HOST:$port/ by name); ctrl-c stops"
+python3 -m http.server $port --bind $ip --directory $dir

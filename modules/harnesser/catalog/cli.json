@@ -1,0 +1,59 @@
+{
+  "$schema": "https://opencode.ai/v2/cli.json",
+  "diffs": {
+    "wrap": "word",
+    "view": "split",
+    "single": true,
+    "tree": true
+  },
+  "session": {
+    "sidebar": "auto",
+    "scrollbar": true,
+    "thinking": "show",
+    "verbosity": "high",
+    "image_preview": true,
+    "new_location": "launch",
+    "permissions": "autoaccept",
+    "submit_scroll": "bottom"
+  },
+  "animations": true,
+  "theme": {
+    "name": "orng",
+    "mode": "dark"
+  },
+  "attention": {
+    "notifications": true,
+    "sound": true,
+    "volume": 0.5
+  },
+  "terminal": {
+    "copy": "select",
+    "title": true
+  },
+  "tabs": {
+    "mode": "on",
+    "layout": "vertical",
+    "indicators": "status",
+    "scope": "cwd"
+  },
+  "prompt": {
+    "paste": "full"
+  },
+  "debug": {
+    "devtools": true,
+    "turn_tokens": false
+  },
+  "experimental": {
+    "client-mcp": true,
+    "rich_media": true,
+    "session-find": true
+  },
+  "plugins": [
+    "-opencode.sidebar.context",
+    "./plugins/statusbar"
+  ],
+  "scroll": {
+    "speed": 4
+  },
+  "highlights": false
+}

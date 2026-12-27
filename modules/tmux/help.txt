@@ -1,0 +1,73 @@
+tmux quick help
+===============
+
+tmux keeps a project workspace running in the background and splits it
+into panes. A session is one project workspace, a window is a tab inside
+it, and a pane is a split inside a window.
+
+START / RETURN TO A PROJECT
+  hx-session [DIR]     start (or attach to) a project session; default DIR is "."
+  tmux ls              list sessions
+  tmux attach -t NAME  attach to a session by name
+  tmux kill-session -t NAME
+                       end a session (closes its panes)
+
+  hx-session opens Helix on the left and a terminal/tests pane on the
+  right, both in the project folder. A project's .envrc (direnv) is
+  loaded automatically in both panes.
+
+THE PREFIX KEY: Ctrl+Space
+  tmux commands start with the prefix: press Ctrl+Space, release, then
+  press the action key. The prefix is Ctrl+Space (not Ctrl-b) so Helix
+  keeps Ctrl-b and Ctrl-a.
+
+LEAVE / COME BACK
+  prefix d             detach: leave the workspace running in background
+  prefix w             list windows in this session
+
+PANES
+  prefix |             split side by side (in the current folder)
+  prefix -             split top/bottom (in the current folder)
+  prefix h / j / k / l move to pane left / down / up / right
+  prefix H / J / K / L resize pane by 5 cells (can repeat)
+  prefix z             zoom / unzoom the current pane
+  prefix x             close the current pane
+  prefix o             cycle through panes
+  (mouse is on: click a pane to focus it, drag borders to resize)
+
+WINDOWS (TABS)
+  prefix c             new window in the current folder
+  prefix T             new window named "tests" in the current folder
+  prefix 1, 2, ...     switch to window number
+  prefix n / p         next / previous window
+  prefix &             close the current window
+
+TESTS
+  In the terminal/tests pane run:
+    hx-tests           run the project's tests (auto-detected)
+    hx-tests ARGS...   pass arguments to the test command
+
+  hx-tests detects:
+    - Python pytest: .venv/bin/pytest, uv run pytest (uv.lock), or pytest
+    - Cargo.toml: cargo test
+    - go.mod: go test ./...
+    - package.json: bun run test (bun.lock) or npm test
+    - Makefile with a "test:" target: make test
+
+COPY MODE
+  prefix [             enter copy mode (vi keys)
+  v                    start selection
+  y                    copy selection and leave copy mode
+  q                    leave copy mode
+
+CONFIG
+  prefix r             reload ~/.config/tmux/tmux.conf
+  prefix ?             open this help in a popup
+  prefix :             tmux command prompt (for example: list-keys)
+
+HELIX PANE
+  Helix has its own splits inside the left pane:
+    A-v / -            split side by side / top-bottom
+    A-h/j/k/l          move between Helix panes
+  Quitting Helix and exiting the shell panes ends the workspace; or use
+  "tmux kill-session -t NAME" from another terminal.

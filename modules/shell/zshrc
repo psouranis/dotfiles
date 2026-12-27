@@ -1,0 +1,98 @@
+# ---------------------------------------------------------------------------
+# Personal zsh settings (dotfiles repo; installed by install.sh).
+# Settings only: aliases go in ~/.zshaliases (and the optional
+# ~/.zshaliases.server), commands in ~/.local/bin and shell functions in
+# ~/.zshfns. Secrets go in ~/.zshenv.local, machine-local overrides in
+# ~/.zshrc.local (neither is tracked).
+# ---------------------------------------------------------------------------
+
+export ZSH="$HOME/.oh-my-zsh"
+# The prompt is Starship's (~/.config/starship.toml), started at the end.
+ZSH_THEME=""
+CASE_SENSITIVE="false"
+DISABLE_UPDATE_PROMPT=true
+
+if [[ -r "$ZSH/oh-my-zsh.sh" ]]; then
+    plugins=(git sudo extract docker command-not-found zsh-autosuggestions zsh-syntax-highlighting zsh-completions fzf-tab)
+    autoload -Uz compinit && compinit
+    source "$ZSH/oh-my-zsh.sh"
+else
+    # Plain zsh fallback when oh-my-zsh is not installed (or its install
+    # prompt was declined).
+    autoload -Uz compinit && compinit
+fi
+
+# --- Completion styling ----------------------------------------------------
+zstyle ':completion:*' matcher-list 'm:{a-Z}={A-Za-z}'
+zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
+zstyle ':completion:*' menu no
+# Tab skips caches, unless you start typing the name of one (`__py<Tab>`).
+zstyle ':completion:*:(*files|*directories)' ignored-patterns '(*/)#(__pycache__|node_modules|*.egg-info|*.py[co])'
+zstyle -e ':completion:*' completer 'reply=(_complete); [[ -n ${PREFIX##*/} ]] && reply+=(_ignored)'
+zstyle ':fzf-tab:complete:cd:*' fzf-preview 'ls --color $realpath'
+zstyle ':fzf-tab:complete:__zoxide_z:*' fzf-preview 'ls --color $realpath'
+
+# --- History ---------------------------------------------------------------
+HISTFILE=~/.zsh_history
+HISTSIZE=5000
+SAVEHIST=$HISTSIZE
+HISTDUP=erase
+setopt appendhistory sharehistory hist_ignore_space
+setopt hist_ignore_all_dups hist_save_no_dups hist_ignore_dups hist_find_no_dups
+
+# --- PATH ------------------------------------------------------------------
+# Go's GOPATH and PATH entries live in ~/.zshenv, so non-interactive shells
+# (a language server launching gopls) get them too.
+[ -f "$HOME/.cargo/env" ] && source "$HOME/.cargo/env"
+[[ -d /usr/local/cuda/bin ]] && export PATH="$PATH:/usr/local/cuda/bin"   # nvcc
+
+# --- Language version managers --------------------------------------------
+export PYENV_ROOT="$HOME/.pyenv"
+[[ -d $PYENV_ROOT/bin ]] && export PATH="$PYENV_ROOT/bin:$PATH"
+command -v pyenv >/dev/null && eval "$(pyenv init -)"
+export BUN_INSTALL="$HOME/.bun"
+export PATH="$BUN_INSTALL/bin:$PATH"
+[ -s "$BUN_INSTALL/_bun" ] && source "$BUN_INSTALL/_bun"
+
+# --- Tooling ---------------------------------------------------------------
+export PYTHONDONTWRITEBYTECODE=1
+export FZF_DEFAULT_OPTS="--preview 'bat --color=always {}'"
+# man pages through bat: coloured headings, options and arguments.
+if command -v bat >/dev/null 2>&1; then
+    export MANPAGER="sh -c 'col -bx | bat -l man -p'"
+    export MANROFFOPT="-c"
+fi
+# fzf's keys: ctrl-t puts a file's path on the prompt, alt-c cds into a
+# folder (ctrl-r too, but atuin takes that one below). fd lists them, eza
+# previews folders.
+export FZF_CTRL_T_COMMAND="fd --type f --hidden --exclude .git"
+export FZF_ALT_C_COMMAND="fd --type d --hidden --exclude .git"
+export FZF_ALT_C_OPTS="--preview 'eza -T -L 2 --color=always {}'"
+command -v fzf >/dev/null && source <(fzf --zsh)
+
+# --- Aliases and functions -------------------------------------------------
+[[ -f ~/.zshaliases ]] && source ~/.zshaliases
+[[ -f ~/.zshaliases.server ]] && source ~/.zshaliases.server
+[[ -f ~/.zshfns ]] && source ~/.zshfns
+
+# --- Untracked: secrets, then machine-local overrides ---------------------
+[[ -f ~/.zshenv.local ]] && source ~/.zshenv.local
+[[ -f ~/.zshrc.local ]] && source ~/.zshrc.local
+
+# atuin: ctrl-r searches the whole history (local only; the up arrow is left
+# alone). direnv: loads a folder's .envrc when you cd in.
+command -v atuin >/dev/null && eval "$(atuin init zsh --disable-up-arrow)"
+command -v direnv >/dev/null && eval "$(direnv hook zsh)"
+
+command -v starship >/dev/null && eval "$(starship init zsh)"
+
+# zoxide last: it wraps `cd` and hooks the prompt, and warns when anything
+# loaded after it gets in the way. Its check is off: non-interactive shells
+# copy the `cd` function without the prompt hook and printed the warning on
+# every command. This file keeps the order right itself.
+export _ZO_DOCTOR=0
+command -v zoxide >/dev/null && eval "$(zoxide init --cmd cd zsh)"
+
+# A bare `[ -f missing ] && ...` above leaves $? = 1; without this the first
+# prompt of every new shell shows a false "last command failed" mark.
+true

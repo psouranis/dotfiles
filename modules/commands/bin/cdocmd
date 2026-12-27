@@ -1,0 +1,40 @@
+#!/usr/bin/env zsh
+# Export a Rust project's docs as Markdown files, to commit and read on Gitea.
+# Usage: cdocmd [folder]
+#
+# Description:
+#   What cdoc shows, as .md files: one per module, plus an index, with
+#   the private items (a program's functions are all private). Only the
+#   project's own code, not its dependencies. Writes into the folder
+#   (default docs/api, inside the project), replacing what's there;
+#   commit it and Gitea or GitHub renders it. Uses cargo-doc-md, which
+#   needs a nightly toolchain (rustdoc's JSON output isn't stable yet);
+#   install it with `cargo install --locked cargo-doc-md`.
+#
+# Arguments:
+#   [folder]    default: docs/api in the project
+#
+# Examples:
+#   cd ~/projects/myapp && cdocmd && git add docs/api
+#       refresh the Markdown docs, ready to commit
+#   cdocmd /tmp/rctube-docs
+#       somewhere else, to look at first
+#
+# Section: Rust
+
+local manifest root out
+manifest=$(cargo locate-project --workspace --message-format plain 2>/dev/null) || {
+    echo "cdocmd: not inside a cargo project" >&2; return 1; }
+root=${manifest:h}
+out=${1:-$root/docs/api}
+# Replace only an earlier export (or an empty folder), never anything else.
+if [[ -d $out && -n $(ls -A "$out") && ! -f $out/index.md ]]; then
+    echo "cdocmd: $out has other files in it; give an empty or new folder" >&2; return 1
+fi
+(( $+commands[cargo-doc-md] )) || {
+    echo "cdocmd: needs cargo-doc-md: cargo install --locked cargo-doc-md" >&2; return 1; }
+rustup run nightly rustc --version >/dev/null 2>&1 || {
+    echo "cdocmd: needs the nightly toolchain: rustup toolchain install --profile minimal nightly" >&2; return 1; }
+rm -rf "$out"
+(cd "$root" && cargo +nightly doc-md --include-private --no-deps -o "${out:A}") || return
+print -r -- "Markdown docs in ${out:A}"

@@ -1,0 +1,169 @@
+# Helix settings (installed at ~/.config/helix/config.toml).
+# After a change: `:config-reload`. Learn the keys: `hx --tutor`. Every option: https://docs.helix-editor.com/configuration.html
+
+theme = "mocha-dark"           # Catppuccin Mocha, clearer and darker (themes/); try others live with Space T
+
+[editor]
+line-number = "relative"      # jump with counts: 5j, 12k
+cursorline = true
+color-modes = true            # the mode's name coloured in the status line
+mouse = true
+bufferline = "always"         # tab bar with open files, even when only one
+rulers = [100]
+true-color = true
+end-of-line-diagnostics = "hint"
+completion-trigger-len = 1
+completion-timeout = 5        # suggestions while typing, without the pause
+idle-timeout = 250
+scrolloff = 8                 # keep lines of context around the cursor
+jump-label-alphabet = "fjdkslaghrueiwoqptyvncmxzb"   # gw: easy keys first
+popup-border = "all"          # framed pickers, menus and popups
+
+[editor.cursor-shape]
+normal = "block"
+insert = "bar"
+select = "underline"
+
+[editor.statusline]
+mode.normal = "NORMAL"
+mode.insert = "INSERT"
+mode.select = "SELECT"
+left = ["mode", "spinner", "version-control", "file-name", "file-modification-indicator", "read-only-indicator"]
+center = ["separator"]
+# The only separator shown, so it serves as a permanent reminder. A narrow window
+# cuts it off at the end: most useful keys first.
+separator = "F1 commands  F4 keys  Space menu  F9 break  F5/F6 debug  F10/F11 step  F7 vars"
+right = ["diagnostics", "selections", "register", "position", "total-line-numbers", "file-encoding", "file-line-ending", "file-type"]
+
+[editor.lsp]
+display-inlay-hints = true
+display-messages = true
+
+[editor.inline-diagnostics]
+cursor-line = "warning"       # full message under the cursor's line
+
+[editor.indent-guides]
+render = true
+character = "▏"
+
+[editor.file-picker]
+hidden = false                # list dotfiles too (.gitignore still applies)
+
+[editor.soft-wrap]
+enable = true
+
+# A few habits from other editors. File navigation is Helix's own pickers,
+# all with a preview pane: `Space f` files (workspace), `Space F` files (this
+# folder), `Space e` file tree (workspace), `Space E` file tree (current
+# buffer's folder), `C-e` file tree (current buffer's folder, quick).
+# `C-y` is the official Yazi "File tree picker in Helix" recipe
+# (https://yazi-rs.github.io/docs/tips#helix): Yazi opens full-screen to
+# browse, and the chosen file(s) open in this Helix.
+[keys.normal]
+C-s = ":write"
+C-e = "file_explorer_in_current_buffer_directory"
+F1 = "command_palette"                       # searchable everything list: all Helix commands with bindings + docs
+F2 = "rename_symbol"                         # Rename symbol (VSCode F2; needs LSP)
+F4 = ":sh cat ~/.config/helix/keys.txt"      # quick Helix key hints popup (helix/keys.txt)
+# VSCode-friendly shortcuts (normal mode)
+C-p = "file_picker"                          # Quick Open
+C-f = [                                      # Select all occurrences of the word under cursor
+  "move_next_word_start",
+  "move_prev_word_start",
+  "collapse_selection",
+  "extend_next_word_end",
+  "search_selection_detect_word_boundaries",
+  "select_all",
+  "select_regex",
+]                                             # prompt is prefilled: press Enter to select all matches
+C-r = "search"                               # Regex search (n / N for next / previous)
+C-b = "file_explorer"                        # File explorer (was page up; use PgUp/C-u)
+F12 = "goto_definition"                      # Go to definition
+F8 = "goto_next_diag"                        # Next diagnostic
+# Debugging, with VSCode's keys where Helix has the same action. The rest is
+# under Space G. The debuggers are set up in languages.toml.
+F5 = ["dap_launch", "dap_continue"]          # Start (choose what), or continue when paused
+# Stop. For Rust and C, Helix's request leaves the program behind until you
+# quit, so this also ends the CodeLLDB that this Helix ($PPID) started. Go has
+# no stop in Helix 25.07: run to the end (F9 off, F5) or quit.
+S-F5 = ["dap_terminate", ":noop %sh{pkill -P $PPID -x codelldb || true}"]
+F6 = [":write", ":debug-start file %{buffer_name}"]   # Save this file and debug it (Python, Go)
+F7 = "dap_variables"                         # Show variables
+S-F7 = "dap_switch_thread"                   # Choose the thread (needed at the first stop in Rust, C and Go)
+F9 = "dap_toggle_breakpoint"                 # Breakpoint on / off (also: click left of the line number)
+F10 = "dap_next"                             # Step over
+F11 = "dap_step_in"                          # Step into
+S-F11 = "dap_step_out"                       # Step out
+C-z = "undo"                                 # Undo (Helix suspend moved off C-z)
+C-a = "select_all"                           # Select all (Helix increment is C-a by default)
+C-c = "yank_to_clipboard"                    # Copy to the system clipboard (`x` first for the whole line)
+C-x = ["yank_to_clipboard", "delete_selection_noyank"]   # Cut (Helix decrement is C-x by default)
+C-v = "paste_clipboard_before"               # Paste at cursor
+"C-/" = "toggle_comments"                    # Toggle comment (also Space c)
+C-7 = "toggle_comments"                      # What C-/ arrives as in tmux and older terminals
+A-up = ["extend_to_line_bounds", "delete_selection", "move_line_up", "paste_before"]   # Move line up (expand selection: A-o)
+A-down = ["extend_to_line_bounds", "delete_selection", "paste_after"]                  # Move line down (shrink selection: A-i)
+A-r = ":reload-all"                          # Reload files changed outside Helix (drops unsaved edits; u restores them)
+C-left = "move_prev_word_start"              # Previous word
+C-right = "move_next_word_start"             # Next word
+C-up = "scroll_up"                           # Scroll view up
+C-down = "scroll_down"                       # Scroll view down
+C-t = "buffer_picker"                        # tab / buffer picker
+A-t = ":new"                                 # new scratch tab
+A-w = ":buffer-close"                        # close current tab / buffer
+C-y = [
+	':sh rm -f /tmp/unique-ca1ea106',
+	':insert-output yazi "%{buffer_name}" --chooser-file=/tmp/unique-ca1ea106',
+	':sh printf "\x1b[?1049h\x1b[?2004h" > /dev/tty',
+	':open %sh{cat /tmp/unique-ca1ea106}',
+	':redraw',
+	':set mouse false',
+	':set mouse true',
+]
+# Official recipe (https://github.com/helix-editor/helix/wiki/Recipes): commit,
+# branch, stage lines. Saves all files first, because it reloads them after.
+C-g = [":write-all", ":insert-output lazygit >/dev/tty", ":redraw", ":reload-all"]
+
+# Windows without a prefix: split, then jump straight to the pane you want.
+# These keys are unused by Helix's defaults and the rest of this file.
+A-v = "vsplit"             # split side by side (two columns)
+"-" = "hsplit"             # split top / bottom (the dash is the horizontal line)
+A-h = "jump_view_left"     # move focus between panes
+A-j = "jump_view_down"
+A-k = "jump_view_up"
+A-l = "jump_view_right"
+
+esc = ["collapse_selection", "keep_primary_selection"]   # Esc also clears selections
+
+# Mirrored under Space so the which-key popup (press Space and pause) shows them.
+[keys.normal.space]
+t = "buffer_picker"
+n = ":new"
+x = ":buffer-close"
+T = "@:theme<space>"          # theme list: Tab previews the next one, Enter keeps it, Esc cancels
+B = ":echo %sh{git blame -L %{cursor_line},+1 %{buffer_name}}"   # who last changed this line
+m = "@:sh make<space>"        # run a make target; its output opens in a popup
+
+[keys.insert]
+C-s = ["normal_mode", ":write"]
+C-z = "undo"
+C-v = "paste_clipboard_before"
+C-left = "move_prev_word_start"
+C-right = "move_next_word_start"
+C-up = "scroll_up"
+C-down = "scroll_down"
+C-backspace = "delete_word_backward"
+C-del = "delete_word_forward"
+
+# Select mode does not inherit [keys.normal]: without these, C-z suspends Helix,
+# C-s only saves the selection to the jump list and C-a increments numbers.
+[keys.select]
+C-s = ["normal_mode", ":write"]
+C-z = ["normal_mode", "undo"]
+C-a = "select_all"
+C-c = ["yank_to_clipboard", "normal_mode"]
+C-x = ["yank_to_clipboard", "delete_selection_noyank", "normal_mode"]
+C-left = "extend_prev_word_start"
+C-right = "extend_next_word_start"
+C-up = "scroll_up"
+C-down = "scroll_down"

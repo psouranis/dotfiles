@@ -1,0 +1,29 @@
+#!/usr/bin/env zsh
+# List what's listening for connections on this laptop, and on which port.
+# Usage: ports [text]
+# Instead of: ss, netstat*, lsof -i*
+#
+# Description:
+#   One line per listening port: tcp or udp, the address and port, and
+#   the program. An address of 0.0.0.0 or [::] means every network; 127.x
+#   means this laptop only. Programs that aren't yours show as "-": run
+#   `sudo ss -tulpn` to see those too.
+#
+# Arguments:
+#   [text]      only the lines that contain it (a port, a program)
+#
+# Examples:
+#   ports
+#       everything that's listening
+#   ports 8000
+#       is anything on port 8000?
+#
+# Section: Network
+
+{
+    print "PROTO\tADDRESS\tPROGRAM"
+    ss -tulpnH 2>/dev/null | awk '{
+        p = "-"
+        if (match($7, /\("[^"]+"/)) p = substr($7, RSTART + 2, RLENGTH - 3)
+        print $1 "\t" $5 "\t" p }' | sort -u
+} | awk -v f="$1" 'NR == 1 || index($0, f)' | column -t -s $'\t'

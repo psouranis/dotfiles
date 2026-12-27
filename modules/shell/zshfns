@@ -1,0 +1,157 @@
+# Functions: only what has to run inside your shell (change its folder, its
+# prompt). Everything else is a script in the dotfiles' bin/ (~/.local/bin).
+# `status` lists both when it is installed: a comment block starts a section
+# (its first line is the title); inside each function, the leading comment is
+# its manual: a one-line summary, "Usage: ...", an optional "Instead of: ..."
+# (the commands it replaces: typing one shows a hint), then Description:,
+# Arguments: and Examples: sections. A function an alias calls (ff) is listed
+# as the alias.
+
+# The status page (optional: installed by the workstation repo).
+if (( $+commands[status] )); then
+status() {
+    # Every command in one place, to find one, read about it, and put it on your prompt (Ctrl+Shift+P).
+    # Usage: status [text]
+    #
+    # Description:
+    #   Yours (aliases, functions and scripts), the keys, plugins and tools
+    #   worth using every day ("useful", from ~/.zshtips), zsh's builtins
+    #   ("shell") and every Linux
+    #   command that has a man page ("linux"). Type to search them all; the
+    #   pane on the right shows the page.
+    #
+    # Arguments:
+    #   [text]          start with the list already filtered by <text>
+    #   --notes [dir]   write every page as notes (default: ~/Notes/Commands)
+    if [[ $1 == --* ]]; then
+        command status "$@"
+        return
+    fi
+    local pick
+    pick=$(command status "$@") || return
+    [[ -n $pick ]] && print -z -- "$pick "
+}
+
+_status_widget() {
+    # Ctrl+Shift+P (Ghostty sends it as ESC [80;6u): status from any prompt,
+    # starting from what's typed; the pick replaces it.
+    local pick=$(command status "$LBUFFER" </dev/tty)
+    if [[ -n $pick ]]; then
+        BUFFER="$pick " CURSOR=$(( $#pick + 1 ))
+    fi
+    zle reset-prompt
+}
+fi
+
+# Files and folders
+clipcopy() {
+    # Copy stdin, or the given file(s), to the system clipboard.
+    # Usage: cf <file>   (alias) or command | cf
+    if (( $# )); then
+        cat -- "$@"
+    else
+        cat
+    fi | if (( $+commands[pbcopy] )); then
+        pbcopy
+    elif (( $+commands[wl-copy] )); then
+        wl-copy
+    elif (( $+commands[xclip] )); then
+        xclip -selection clipboard
+    elif (( $+commands[xsel] )); then
+        xsel --clipboard --input
+    else
+        print -u2 -- "clipcopy: need pbcopy, wl-copy, xclip or xsel"
+        return 1
+    fi
+}
+
+fzf_parent() {
+    # Pick a file with fzf, then cd to its folder.
+    # Usage: fzf_parent   (alias: ff)
+    #
+    # Description:
+    #   Lists every file under the current folder. Type to filter, enter jumps
+    #   to the chosen file's folder, esc stays put.
+    #
+    # Examples:
+    #   ff
+    #       in a project, type "src", enter: you're in its source folder
+    local file
+    file=$(find . -type f | fzf)
+    if [ -n "$file" ]; then
+        cd "$(dirname "$file")/."
+    fi
+}
+
+mkcd() {
+    # Make a folder (and any missing parents) and cd into it.
+    # Usage: mkcd <folder>
+    # Instead of: mkdir *&&*cd *, mkdir -p *
+    #
+    # Arguments:
+    #   <folder>    the folder to make; parents are made too
+    #
+    # Examples:
+    #   mkcd ~/projects/new-thing
+    #       makes it and you're in it
+    #   mkcd notes/2026/10
+    #       three levels at once
+    if [[ -z $1 ]]; then
+        echo "usage: mkcd <folder>" >&2
+        return 1
+    fi
+    mkdir -p -- "$1" && builtin cd -- "$1"
+}
+
+y() {
+    # Browse files in Yazi; when you quit, your shell is in the folder you ended up in.
+    # Usage: y [folder]
+    # Instead of: yazi
+    #
+    # Description:
+    #   Yazi's own shell wrapper (yazi-rs.github.io/docs/quick-start). q quits
+    #   and takes the shell along; Q quits and leaves it where it was.
+    #
+    # Arguments:
+    #   [folder]    start there instead of in the current folder
+    #
+    # Examples:
+    #   y
+    #       walk to a folder, q: you're in it
+    #   y ~/projects
+    #       the same, starting in ~/projects
+    local tmp cwd
+    tmp=$(mktemp -t "yazi-cwd.XXXXXX") || return
+    command yazi "$@" --cwd-file="$tmp"
+    IFS= read -r -d '' cwd < "$tmp"
+    [[ $cwd != "$PWD" && -d $cwd ]] && builtin cd -- "$cwd"
+    command rm -f -- "$tmp"
+}
+
+# Git: only the shell can step into the newly created folder afterwards.
+if (( $+commands[mkrepo] )); then
+mkrepo() {
+    # Create a repo on GitHub and Gitea (if configured), then cd into it.
+    # Usage: mkrepo [name] [--public]
+    # Description:
+    #   The server component's mkrepo command creates the repo on both sites;
+    #   this wrapper changes into the new folder afterwards.
+    command mkrepo "$@" || return
+    local a
+    for a in "$@"; do
+        [[ $a != -* ]] && { [[ -d $a ]] && builtin cd -- "$a"; break; }
+    done
+}
+fi
+
+# status' nudges and key, in interactive shells only: a hint when a command
+# has a better replacement, a tip in the first prompt, and Ctrl+Shift+P.
+if [[ -o interactive ]] && (( $+commands[status] )); then
+    _status_hint() { command status --hint "$1"; }
+    _status_tip() { add-zsh-hook -d precmd _status_tip; command status --tip; }
+    autoload -Uz add-zsh-hook
+    add-zsh-hook preexec _status_hint
+    add-zsh-hook precmd _status_tip
+    zle -N _status_widget
+    bindkey '^[[80;6u' _status_widget     # Ctrl+Shift+P, as Ghostty sends it
+fi

@@ -1,0 +1,16 @@
+#!/usr/bin/env zsh
+# ROT13 a string: each letter moves 13 places (doing it twice undoes it).
+# Usage: r13 <text>
+#
+# Arguments:
+#   <text>      the text; quote it when it has spaces
+#
+# Examples:
+#   r13 'Hello world'
+#       prints Uryyb jbeyq
+#   r13 'Uryyb jbeyq'
+#       prints Hello world
+#
+# Section: Text and documents
+
+python3 -c "import codecs, sys; print(codecs.encode(sys.argv[1], 'rot_13'))" "$1"

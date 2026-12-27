@@ -1,0 +1,85 @@
+#!/usr/bin/env zsh
+# Make this existing repo push to both GitHub and Gitea, like mkrepo's.
+# Usage: gitboth
+#
+# Description:
+#   For a repo that has an origin on one site only (cloned from GitHub,
+#   say). It creates the repo on the other site if it isn't there (as
+#   private as the GitHub one; it only reads GitHub's setting), then
+#   gives origin both push addresses: from then on a plain `git push`
+#   updates both. Fetching stays where it was. It ends with a push of the
+#   current branch, which brings the other site up to date; if that site
+#   has commits this repo lacks, git refuses and nothing is overwritten.
+#   Running it again changes nothing. Needs GITHUB_TOKEN and GITEA_TOKEN
+#   (mkrepo's).
+#
+# Examples:
+#   cd ~/projects/my-app && gitboth
+#
+# Section: Git
+
+[[ -r "${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/server.env" ]] && source "${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/server.env"
+
+
+_mkrepo_create() {
+    # mkrepo's: create the repo on $1 (API url $2, auth header $3, JSON $4).
+    # One that already exists is fine (a re-run); any other answer is
+    # printed as the site gave it.
+    local out code msg
+    out=$(curl -sS -X POST "$2" -H "Authorization: $3" -H "Content-Type: application/json" \
+        -d "$4" -w '\n%{http_code}') || { echo "mkrepo: $1 can't be reached" >&2; return 1; }
+    code=${out##*$'\n'}
+    msg=$(print -r -- "${out%$'\n'*}" | jq -r '[.message, (.errors[]?.message)] | map(select(.)) | join(": ")' 2>/dev/null)
+    case $code in
+        201) print -r -- "$1: created" ;;
+        409|422)
+            if [[ $msg == *(already exist|exists)* ]]; then
+                print -r -- "$1: already there, using it"
+            else
+                echo "mkrepo: $1 said $code: ${msg:-no details}" >&2
+                return 1
+            fi ;;
+        *)  echo "mkrepo: $1 said $code: ${msg:-no details}" >&2
+            [[ $code == 403 && $1 == GitHub ]] &&
+                echo "  a fine-grained token needs Repository access: All, and Administration: Read and write" >&2
+            return 1 ;;
+    esac
+}
+
+local url name private=true gh_user=${GITHUB_USER:?set GITHUB_USER in ~/.config/dotfiles/server.env}
+local gitea_api=${GITEA_API:?set GITEA_API in ~/.config/dotfiles/server.env}
+local gitea_org=${GITEA_ORG:?set GITEA_ORG in ~/.config/dotfiles/server.env}
+local gitea_ssh=${GITEA_SSH:?set GITEA_SSH in ~/.config/dotfiles/server.env}
+local gitea_host=${gitea_ssh#*://}
+gitea_host=${gitea_host##*@}
+gitea_host=${gitea_host%%[:/]*}
+url=$(git remote get-url origin 2>/dev/null) || {
+    echo "gitboth: no origin remote here (a new repo? use mkrepo)" >&2; return 1; }
+if [[ -z $GITHUB_TOKEN || -z $GITEA_TOKEN ]]; then
+    echo "gitboth: export GITHUB_TOKEN and GITEA_TOKEN in ~/.zshenv.local" >&2
+    return 1
+fi
+name=${${url:t}%.git}
+# origin's own address stays its site's push address (HTTPS or SSH).
+local github_url="git@github.com:$gh_user/$name.git" gitea_url="$gitea_ssh/$name.git"
+[[ $url == *github.com* ]] && github_url=$url
+[[ $url == *$gitea_host* ]] && gitea_url=$url
+local pushes=$(git remote get-url --push --all origin)
+if [[ $pushes == *$github_url* && $pushes == *$gitea_url* ]]; then
+    print -r -- "gitboth: origin already pushes to both"
+    return 0
+fi
+# As private as GitHub's copy (private when GitHub doesn't have it yet).
+[[ $(curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" \
+    "https://api.github.com/repos/$gh_user/$name" | jq -r .private 2>/dev/null) == false ]] && private=false
+_mkrepo_create GitHub https://api.github.com/user/repos "Bearer $GITHUB_TOKEN" \
+    "{\"name\":\"$name\",\"private\":$private}" || return 1
+_mkrepo_create Gitea "$gitea_api/orgs/$gitea_org/repos" "token $GITEA_TOKEN" \
+    "{\"name\":\"$name\",\"private\":$private}" || return 1
+# Once a remote has push addresses, its fetch address isn't pushed to:
+# list both.
+git config --unset-all remote.origin.pushurl
+git remote set-url --add --push origin "$gitea_url"
+git remote set-url --add --push origin "$github_url"
+print -r -- "gitboth: origin fetches from $url and pushes to Gitea and GitHub"
+git rev-parse HEAD &>/dev/null && git push -u origin HEAD

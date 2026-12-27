@@ -1,0 +1,15 @@
+#!/usr/bin/env zsh
+# A shell on the remote host named by SERVER_HOST, or a command there.
+# Usage: hl            a shell on the host
+#        hl opencode   OpenCode in its harness container
+#        hl <cmd...>   run a command there
+#
+# Section: The server
+
+[[ -r "${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/server.env" ]] && source "${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/server.env"
+: "${SERVER_HOST:?set SERVER_HOST in ~/.config/dotfiles/server.env}"
+
+case "$1" in
+    opencode) shift; ssh -t "$SERVER_HOST" docker exec -it -w /work harness opencode "$@" ;;
+    *) ssh "$SERVER_HOST" "$@" ;;
+esac

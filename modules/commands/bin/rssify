@@ -1,0 +1,47 @@
+#!/usr/bin/env zsh
+# Try a page as a feed (the self-hosted repo's page-feeds job), before adding it.
+# Usage: rssify <page url> <item> <title>
+#
+# Description:
+#   Reads the page here and picks its entries exactly as the server's
+#   page-feeds job will (its own code, from the self-hosted repo): <item>
+#   is a CSS selector for each entry (tag, .class or tag.class); <title>
+#   is its link inside it (":scope > a" for a direct child, "a" for the
+#   first one). It prints the entries it found and the page_feeds entry
+#   to paste in the repo's all.yml (then deploy --tags jobs,job-files:
+#   Miniflux subscribes to it). Tip: in the browser, right-click an
+#   entry, Inspect, to find its tags and classes.
+#
+# Examples:
+#   rssify https://docs.python.org/3/whatsnew/index.html li.toctree-l1 ":scope > a"
+#   rssify https://simonwillison.net/ div.entry a
+#
+# Section: RSS
+
+[[ -r "${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/server.env" ]] && source "${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/server.env"
+
+if (( $# != 3 )); then
+    echo "usage: rssify <page url> <item> <title>" >&2
+    return 1
+fi
+page_feeds="${SERVER_REPOS:?set SERVER_REPOS in ~/.config/dotfiles/server.env}/self-hosted/roles/jobs/files/page-feeds/main.py"
+[[ -r $page_feeds ]] || { echo "rssify: not found: $page_feeds" >&2; return 1; }
+python3 -I - "$page_feeds" "$@" <<'EOF'
+import importlib.util, sys
+code, page_url, item, title = sys.argv[1:5]
+spec = importlib.util.spec_from_file_location("page_feeds", code)
+pf = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(pf)
+page = {"name": page_url, "url": page_url, "item": item, "title": title}
+try:
+    found = pf.entries(pf.fetch(page_url), page)
+except Exception as e:
+    sys.exit(f"rssify: {e}")
+print(f"{len(found)} entries")
+for t, link in found[:10]:
+    print(f"  - {t[:90]}\n    {link}")
+if not found:
+    sys.exit("rssify: the selectors matched nothing")
+print("\nIn the self-hosted repo's all.yml, page_feeds:")
+print(f'  - name: "<a name>"\n    url: "{page_url}"\n    item: "{item}"\n    title: "{title}"\n    category: "Feed"')
+EOF

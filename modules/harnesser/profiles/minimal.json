@@ -1,0 +1,188 @@
+{
+  "description": "Default: own skills and tools only; no third-party plugin packs or MCP.",
+  "harness": "opencode",
+  "disabled": {
+    "agents": [],
+    "commands": [],
+    "skills": [
+      "built-in-browser",
+      "chrome-browser",
+      "computer-use",
+      "deep-research",
+      "docs",
+      "docx",
+      "google-workspace",
+      "import-memory",
+      "morning",
+      "pdf",
+      "pptx",
+      "xlsx"
+    ],
+    "plugins": [],
+    "mcps": [],
+    "tools": [
+      "generate_image"
+    ]
+  },
+  "permissions": [
+    {
+      "action": "edit",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "execute",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "external_directory",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "glob",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "grep",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "opencode_list_mcp_resources",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "opencode_read_mcp_resource",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "question",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "skill",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "websearch",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "subagent",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git push *",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "git push --force *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "git push -f *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "git reset --hard *",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "git clean -f *",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "git clean -d *",
+      "effect": "ask"
+    }
+  ],
+  "settings": {
+    "formatter": {
+      "shfmt": {
+        "disabled": true
+      }
+    },
+    "provider": {
+      "local": {
+        "npm": "@ai-sdk/openai-compatible",
+        "name": "The local LLM",
+        "models": {
+          "qwen4-256k": {
+            "name": "Qwen4 (Strata, 256K)",
+            "limit": {
+              "context": 262144,
+              "output": 8192
+            },
+            "options": {
+              "chat_template_kwargs": {
+                "enable_thinking": true,
+                "reasoning_effort": "xhigh"
+              }
+            },
+            "variants": {
+              "default": {
+                "chat_template_kwargs": {
+                  "enable_thinking": true,
+                  "reasoning_effort": "xhigh"
+                }
+              },
+              "off": {
+                "chat_template_kwargs": {
+                  "enable_thinking": false,
+                  "reasoning_effort": "off"
+                }
+              },
+              "low": {
+                "chat_template_kwargs": {
+                  "enable_thinking": true,
+                  "reasoning_effort": "low"
+                }
+              },
+              "high": {
+                "chat_template_kwargs": {
+                  "enable_thinking": true,
+                  "reasoning_effort": "high"
+                }
+              },
+              "xhigh": {
+                "chat_template_kwargs": {
+                  "enable_thinking": true,
+                  "reasoning_effort": "xhigh"
+                }
+              }
+            }
+          }
+        },
+        "options": {
+          "baseURL": "http://127.0.0.1:8080/v1",
+          "apiKey": "{file:~/.config/harnesser/local-llm.key}"
+        }
+      }
+    }
+  }
+}

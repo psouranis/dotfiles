@@ -1,0 +1,298 @@
+# Keys added on top of Yazi's defaults (which still apply).
+# Every key below also shows up in Yazi's help: press `?` (or `~` / `F1`).
+
+# smart-enter (yazi-rs/plugins): Enter/o enters a folder, or opens a file in
+# Helix.
+[[mgr.prepend_keymap]]
+on = "<Enter>"
+run = "plugin smart-enter"
+desc = "Enter the folder, or open the file in Helix"
+
+[[mgr.prepend_keymap]]
+on = "o"
+run = "plugin smart-enter"
+desc = "Enter the folder, or open the file in Helix"
+
+# The same in a window of its own, and Yazi stays as it is. Also takes several
+# selected files, or a folder. Needs Ghostty.
+[[mgr.prepend_keymap]]
+on = "e"
+run = 'shell --orphan -- ~/.config/yazi/helix-window.sh %s'
+desc = "Open in Helix, in a new window"
+
+# Backspace goes up one folder, like `h` and the left arrow (in an input box
+# it still deletes text).
+[[mgr.prepend_keymap]]
+on = "<Backspace>"
+run = "leave"
+desc = "Back to the parent directory"
+
+# Help: `?` opens Yazi's full keymap/help (built-in `~` and F1 still work).
+# Default find-previous moves to `g ?` because `?` is now help.
+[[mgr.prepend_keymap]]
+on = "?"
+run = "help"
+desc = "Show all Yazi keybindings (help)"
+
+[[mgr.prepend_keymap]]
+on = [ "g", "?" ]
+run = "find --previous --smart"
+desc = "Find previous file"
+
+# toggle-pane (yazi-rs/plugins): show/hide or maximize the preview pane.
+[[mgr.prepend_keymap]]
+on = "<C-t>"
+run = "plugin toggle-pane min-preview"
+desc = "Show or hide the preview pane"
+
+[[mgr.prepend_keymap]]
+on = "<C-l>"
+run = "plugin toggle-pane min-parent"
+desc = "Show or hide the parent folder on the left"
+
+[[mgr.prepend_keymap]]
+on = "T"
+run = "plugin toggle-pane max-preview"
+desc = "Maximize or restore the preview pane"
+
+# smart-filter (yazi-rs/plugins): continuous filter; enters a unique folder
+# and opens a file when there is only one match.
+[[mgr.prepend_keymap]]
+on = "F"
+run = "plugin smart-filter"
+desc = "Smart filter (continuous; enters unique folder / opens single file)"
+
+# jump-to-char (yazi-rs/plugins): g j <char> jumps to a file starting with it.
+[[mgr.prepend_keymap]]
+on = [ "g", "j" ]
+run = "plugin jump-to-char"
+desc = "Jump to the next file starting with a character"
+
+# F2: live search in Yazi's normal search panel (local plugin
+# yazi/plugins/live-search.yazi): results update in Yazi's search view as
+# you type, with fzf-style fuzzy matching via fd. Enter keeps the results
+# listed (then Enter on a result opens it in Helix); Esc cancels.
+[[mgr.prepend_keymap]]
+on = "<F2>"
+run = "plugin live-search"
+desc = "Live fuzzy search in Yazi's search panel (fd)"
+
+# Drop into your real interactive shell here (full zsh autocomplete);
+# exit returns to Yazi.
+[[mgr.prepend_keymap]]
+on = "!"
+for = "unix"
+run = 'shell "$SHELL" --block'
+desc = "Open $SHELL here"
+
+# Jump to the root of the current Git repository.
+[[mgr.prepend_keymap]]
+on = [ "g", "r" ]
+run = 'shell -- ya emit cd "$(git rev-parse --show-toplevel)"'
+desc = "Go to the Git repository root"
+
+# recent (local plugin): your Git projects, the latest first.
+[[mgr.prepend_keymap]]
+on = "R"
+run = "plugin recent"
+desc = "Open a recent project"
+
+# smart-paste (yazi-rs/plugins): paste into the hovered directory or CWD.
+[[mgr.prepend_keymap]]
+on = "p"
+run = "plugin smart-paste"
+desc = "Paste into the hovered directory or CWD"
+
+# Lazygit in the current folder (quit returns to Yazi).
+[[mgr.prepend_keymap]]
+on = [ "g", "l" ]
+run = "shell --block -- lazygit"
+desc = "Open lazygit here"
+
+# F4: the keys worth knowing, in a popup. Each is on its real key, so F4 only
+# shows them: later you leave it out. Keep the runs the same as the real keys.
+
+[[mgr.prepend_keymap]]
+on = [ "<F4>", "<F2>" ]
+run = "plugin live-search"
+desc = "Open file (search as you type)"
+
+[[mgr.prepend_keymap]]
+on = [ "<F4>", "e" ]
+run = 'shell --orphan -- ~/.config/yazi/helix-window.sh %s'
+desc = "Open in Helix, in a new window"
+
+[[mgr.prepend_keymap]]
+on = [ "<F4>", "S" ]
+run = "search --via=rg"
+desc = "Find text in files"
+
+[[mgr.prepend_keymap]]
+on = [ "<F4>", "z" ]
+run = "plugin fzf"
+desc = "Jump anywhere (fzf)"
+
+[[mgr.prepend_keymap]]
+on = [ "<F4>", "R" ]
+run = "plugin recent"
+desc = "Recent projects"
+
+[[mgr.prepend_keymap]]
+on = [ "<F4>", "Z" ]
+run = "plugin zoxide"
+desc = "Folders you visit often"
+
+[[mgr.prepend_keymap]]
+on = [ "<F4>", "f" ]
+run = "filter --smart"
+desc = "Filter this folder"
+
+[[mgr.prepend_keymap]]
+on = [ "<F4>", "." ]
+run = "hidden toggle"
+desc = "Hidden files on / off"
+
+[[mgr.prepend_keymap]]
+on = [ "<F4>", "<Backspace>" ]
+run = "leave"
+desc = "Up one folder"
+
+[[mgr.prepend_keymap]]
+on = [ "<F4>", "<Space>" ]
+run = [ "toggle", "arrow 1" ]
+desc = "Select"
+
+[[mgr.prepend_keymap]]
+on = [ "<F4>", "y" ]
+run = "yank"
+desc = "Copy"
+
+[[mgr.prepend_keymap]]
+on = [ "<F4>", "x" ]
+run = "yank --cut"
+desc = "Cut"
+
+[[mgr.prepend_keymap]]
+on = [ "<F4>", "p" ]
+run = "plugin smart-paste"
+desc = "Paste"
+
+[[mgr.prepend_keymap]]
+on = [ "<F4>", "d" ]
+run = "remove"
+desc = "Trash"
+
+[[mgr.prepend_keymap]]
+on = [ "<F4>", "r" ]
+run = "rename --cursor=before_ext"
+desc = "Rename"
+
+[[mgr.prepend_keymap]]
+on = [ "<F4>", "a" ]
+run = "create"
+desc = "New file (name/ = folder)"
+
+[[mgr.prepend_keymap]]
+on = [ "<F4>", "t", "t" ]
+run = "tab_create --current"
+desc = "New tab (1-9 to switch)"
+
+[[mgr.prepend_keymap]]
+on = [ "<F4>", "T" ]
+run = "plugin toggle-pane max-preview"
+desc = "Big preview on / off"
+
+[[mgr.prepend_keymap]]
+on = [ "<F4>", "<C-l>" ]
+run = "plugin toggle-pane min-parent"
+desc = "Left column on / off"
+
+[[mgr.prepend_keymap]]
+on = [ "<F4>", "<Tab>" ]
+run = "spot"
+desc = "Details of this file"
+
+[[mgr.prepend_keymap]]
+on = [ "<F4>", "!" ]
+run = 'shell "$SHELL" --block'
+desc = "Terminal here (exit = back)"
+
+[[mgr.prepend_keymap]]
+on = [ "<F4>", "?" ]
+run = "help"
+desc = "Every key"
+
+# F3: pick a theme. It changes at once and stays. themes.py has their colours.
+
+[[mgr.prepend_keymap]]
+on = [ "<F3>", "m" ]
+run = 'shell -- cd ~/.config/yazi && ln -sfn flavors/mocha-learn.yazi/theme.toml theme.toml && ya emit app:theme'
+desc = "Catppuccin Mocha"
+
+[[mgr.prepend_keymap]]
+on = [ "<F3>", "d" ]
+run = 'shell -- cd ~/.config/yazi && ln -sfn flavors/mocha-dark.yazi/theme.toml theme.toml && ya emit app:theme'
+desc = "Catppuccin Mocha, darker"
+
+[[mgr.prepend_keymap]]
+on = [ "<F3>", "t" ]
+run = 'shell -- cd ~/.config/yazi && ln -sfn flavors/tokyonight.yazi/theme.toml theme.toml && ya emit app:theme'
+desc = "Tokyo Night"
+
+[[mgr.prepend_keymap]]
+on = [ "<F3>", "r" ]
+run = 'shell -- cd ~/.config/yazi && ln -sfn flavors/rose_pine.yazi/theme.toml theme.toml && ya emit app:theme'
+desc = "Rosé Pine"
+
+[[mgr.prepend_keymap]]
+on = [ "<F3>", "k" ]
+run = 'shell -- cd ~/.config/yazi && ln -sfn flavors/kanagawa.yazi/theme.toml theme.toml && ya emit app:theme'
+desc = "Kanagawa"
+
+[[mgr.prepend_keymap]]
+on = [ "<F3>", "a" ]
+run = 'shell -- cd ~/.config/yazi && ln -sfn flavors/aura-dark.yazi/theme.toml theme.toml && ya emit app:theme'
+desc = "Aura"
+
+[[mgr.prepend_keymap]]
+on = [ "<F3>", "c" ]
+run = 'shell -- cd ~/.config/yazi && ln -sfn flavors/carbonfox.yazi/theme.toml theme.toml && ya emit app:theme'
+desc = "Carbonfox"
+
+[[mgr.prepend_keymap]]
+on = [ "<F3>", "g" ]
+run = 'shell -- cd ~/.config/yazi && ln -sfn flavors/gruvbox_material_dark_hard.yazi/theme.toml theme.toml && ya emit app:theme'
+desc = "Gruvbox Material"
+
+[[mgr.prepend_keymap]]
+on = [ "<F3>", "f" ]
+run = 'shell -- cd ~/.config/yazi && ln -sfn flavors/fleet_dark.yazi/theme.toml theme.toml && ya emit app:theme'
+desc = "Fleet Dark"
+
+[[mgr.prepend_keymap]]
+on = [ "<F3>", "v" ]
+run = 'shell -- cd ~/.config/yazi && ln -sfn flavors/vesper.yazi/theme.toml theme.toml && ya emit app:theme'
+desc = "Vesper"
+
+# Workspaces in Helix: open it with an explicit root folder (free keys; these
+# are appended, so no default or current binding is overridden). With a folder
+# hovered (or no file), it is the root and Helix's file picker opens there;
+# with a file hovered/selected, the current folder is the root and the file(s)
+# open there. `g w` runs in this terminal (Yazi hidden until Helix exits),
+# `g W` opens a new Ghostty window.
+
+[[mgr.append_keymap]]
+on = [ "g", "w" ]
+run = "shell --block -- ~/.config/yazi/helix-workspace.sh %s"
+desc = "Open folder in Helix as workspace"
+
+[[mgr.append_keymap]]
+on = [ "g", "W" ]
+run = 'shell --orphan -- env HELIX_WORKSPACE=1 ~/.config/yazi/helix-window.sh %s'
+desc = "Open folder in Helix window as workspace"
+
+# Single Esc closes/cancels any input box (including F2 live search).
+[[input.prepend_keymap]]
+on = "<Esc>"
+run = "close"
+desc = "Cancel input"

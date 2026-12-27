@@ -1,0 +1,27 @@
+# Base Git configuration installed by dotfiles/install.sh.
+# User/machine-specific values (name, email, credential helper, hooks) belong
+# in ~/.gitconfig.local, included below if it exists.
+
+[init]
+	defaultBranch = main
+
+[pull]
+	rebase = true
+
+[core]
+	editor = hx
+	pager = delta
+
+[interactive]
+	diffFilter = delta --color-only
+
+[delta]
+	navigate = true
+	side-by-side = true
+	line-numbers = true
+
+[merge]
+	conflictStyle = zdiff3
+
+[include]
+	path = ~/.gitconfig.local

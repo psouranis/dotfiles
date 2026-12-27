@@ -1,0 +1,7 @@
+# GTK Files bookmarks template. install.sh substitutes your home directory
+# and writes the result to ~/.config/gtk-3.0/bookmarks.
+file://@HOME@/Music
+file://@HOME@/Downloads
+file://@HOME@/Pictures
+file://@HOME@/Videos
+file://@HOME@/Documents

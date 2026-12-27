@@ -1,0 +1,93 @@
+#!/bin/sh
+# agent-wt: one git worktree per parallel agent task.
+# Run from inside a repo. Worktrees live outside it, under ~/worktrees/<repo>/.
+# Commands:
+#   new <name> [base]   create branch+worktree, print its path (base defaults to HEAD)
+#   path <name>         print a worktree's path
+#   list                git worktree list for this repo
+#   rm <name>           remove a clean worktree (refuses with uncommitted changes)
+#   run <name> -- cmd   run a command inside the worktree
+set -eu
+
+root=${AGENT_WT_ROOT:-$HOME/worktrees}
+
+die() { echo "agent-wt: $*" >&2; exit 1; }
+
+repo_root() {
+    git rev-parse --show-toplevel 2>/dev/null || die "not in a git repository"
+}
+
+repo_name() {
+    basename "$(repo_root)"
+}
+
+check_name() {
+    case $1 in
+        ''|*[!A-Za-z0-9._-]*) die "bad name '$1' (use letters, digits, . _ -)" ;;
+    esac
+}
+
+wt_dir() {
+    printf '%s/%s/%s\n' "$root" "$(repo_name)" "$1"
+}
+
+cmd=${1:-}
+[ $# -gt 0 ] && shift
+
+case $cmd in
+    new)
+        name=${1:-}; base=${2:-HEAD}
+        check_name "$name"
+        dir=$(wt_dir "$name")
+        [ -e "$dir" ] && die "already exists: $dir"
+        mkdir -p "$(dirname "$dir")"
+        git -C "$(repo_root)" worktree add -q -b "$name" "$dir" "$base"
+        echo "$dir"
+        ;;
+    path)
+        name=${1:-}; check_name "$name"
+        dir=$(wt_dir "$name")
+        [ -d "$dir" ] || die "no worktree: $dir"
+        echo "$dir"
+        ;;
+    list)
+        git -C "$(repo_root)" worktree list
+        ;;
+    rm)
+        name=${1:-}; check_name "$name"
+        dir=$(wt_dir "$name")
+        [ -d "$dir" ] || die "no worktree: $dir"
+        git -C "$(repo_root)" worktree remove "$dir"
+        rmdir "$(dirname "$dir")" 2>/dev/null || true
+        ;;
+    run)
+        name=${1:-}; shift || true
+        check_name "$name"
+        [ "${1:-}" = "--" ] && shift
+        dir=$(wt_dir "$name")
+        [ -d "$dir" ] || die "no worktree: $dir"
+        [ $# -gt 0 ] || die "run needs a command"
+        exec sh -c 'cd "$1" || exit 1; shift; exec "$@"' sh "$dir" "$@"
+        ;;
+    test|--self-test)
+        t=$(mktemp -d)
+        trap 'rm -rf "$t"' EXIT
+        git init -q "$t/repo"
+        git -C "$t/repo" config user.email t@t
+        git -C "$t/repo" config user.name t
+        echo hi > "$t/repo/file"
+        git -C "$t/repo" add file
+        git -C "$t/repo" commit -qm init
+        export AGENT_WT_ROOT=$t/wt
+        ( cd "$t/repo" && "$0" new t1 >/dev/null )
+        [ -d "$t/wt/repo/t1" ] || die "self-test: new failed"
+        ( cd "$t/repo" && "$0" run t1 -- sh -c 'grep -q hi file' ) || die "self-test: run failed"
+        ( cd "$t/repo" && "$0" rm t1 )
+        [ ! -d "$t/wt/repo/t1" ] || die "self-test: rm failed"
+        echo "agent-wt: self-test ok"
+        ;;
+    *)
+        sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
+        exit 2
+        ;;
+esac

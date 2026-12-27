@@ -1,0 +1,46 @@
+{
+  "description": "Server: T3 Code drives OpenCode on the server, with the laptop's catalog.",
+  "harness": "opencode",
+  "disabled": {
+    "agents": [],
+    "commands": [],
+    "skills": [],
+    "plugins": [],
+    "mcps": [
+      "memory"
+    ],
+    "tools": []
+  },
+  "permissions": [
+    {
+      "action": "*",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "edit",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "webfetch",
+      "resource": "*",
+      "effect": "allow"
+    }
+  ],
+  "settings": {
+    "model": "opencode-go/deepseek-v4.1-flash",
+    "policies": [
+      {
+        "action": "provider.use",
+        "resource": "local",
+        "effect": "deny"
+      }
+    ]
+  }
+}

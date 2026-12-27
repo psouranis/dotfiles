@@ -1,0 +1,128 @@
+#!/usr/bin/env zsh
+# Convert PDFs to EPUB, each next to its PDF, at the best quality there is.
+# Usage: pdf2epub [--fast] [--ocr] [--pages A-B] <file.pdf|dir> [file.pdf|dir ...]
+#
+# Description:
+#   Default: Marker (ML models on the GPU, in the pytools:marker image)
+#   reads the layout -- headings, paragraphs, lists, tables, figures,
+#   equations as LaTeX -- then pandoc makes an EPUB 3 with real MathML
+#   equations, a table of contents and the images
+#   ($PYTOOLS_DIR/scripts/pdf2epub.py). About 4 s a page on an RTX 3070; the
+#   models (~2 GB) are cached in ~/.cache/pytools/marker.
+#   Title and author come from "Title - Author (Year).pdf" names.
+#   --fast: Calibre's ebook-convert instead (seconds, much rougher: broken
+#   paragraphs, page headers, equations as images).
+#   book.pdf becomes book.epub in the same folder. Only .pdf files are
+#   touched; one whose .epub already exists is skipped, so re-running is
+#   safe. A book that fails is reported and the rest carry on.
+#
+# Arguments:
+#   --fast        Calibre, not Marker
+#   --ocr         OCR every page (scans, or a PDF with a broken text layer)
+#   --pages A-B   only those pages (0 is the first), to try a book quickly
+#   <file.pdf>    one PDF
+#   <dir>         every .pdf in that folder and its subfolders
+#                 (give any number of files and folders, mixed)
+#
+# Examples:
+#   pdf2epub book.pdf
+#       -> book.epub, next to it
+#   pdf2epub --pages 0-20 book.pdf
+#       the first 21 pages, to check the result before the whole book
+#   pdf2epub ~/Books
+#       every PDF under ~/Books, subfolders included
+#   pdf2epub --fast ~/Books/one.pdf ~/More/
+#       a file and a folder in one go, with Calibre
+#
+# Section: Text and documents
+
+local calibre="lscr.io/linuxserver/calibre@sha256:9c153bd9915c9748863e8c452426e99e23ec0a961ca351195acb3b1662b59e7b"
+[[ -r "${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/server.env" ]] && source "${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/server.env"
+local scripts="${PYTOOLS_DIR:-}/scripts"
+local cache="$HOME/.cache/pytools/marker"
+local fast="" ocr="" pages=""
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --fast)  fast=1; shift ;;
+        --ocr)   ocr=1; shift ;;
+        --pages) pages="${2:-}"; shift 2 ;;
+        --) shift; break ;;
+        --*) echo "pdf2epub: unknown option: $1" >&2; return 1 ;;
+        *) break ;;
+    esac
+done
+
+if [ "$#" -eq 0 ]; then
+    echo "usage: pdf2epub [--fast] [--ocr] [--pages A-B] <file.pdf|dir> [file.pdf|dir ...]" >&2
+    return 1
+fi
+if [ -z "$fast" ] && ! docker image inspect pytools:marker >/dev/null 2>&1; then
+    echo "pdf2epub: no pytools:marker image: build it from PYTOOLS_DIR (set in ~/.config/dotfiles/server.env; see server.env.example) or use --fast" >&2
+    return 1
+fi
+if [ -z "$fast" ] && [ ! -r "$scripts/pdf2epub.py" ]; then
+    echo "pdf2epub: missing $scripts/pdf2epub.py — set PYTOOLS_DIR in ~/.config/dotfiles/server.env (or use --fast)" >&2
+    return 1
+fi
+
+local -a pdfs
+local arg f
+for arg in "$@"; do
+    if [ -d "$arg" ]; then
+        while IFS= read -r -d '' f; do
+            pdfs+=("$f")
+        done < <(find "$arg" -type f -iname '*.pdf' -print0)
+    elif [ -f "$arg" ]; then
+        case "$arg" in
+            *.[Pp][Dd][Ff]) pdfs+=("$arg") ;;
+            *) echo "pdf2epub: not a PDF, skipping: $arg" >&2 ;;
+        esac
+    else
+        echo "pdf2epub: not found, skipping: $arg" >&2
+    fi
+done
+
+if [ "${#pdfs[@]}" -eq 0 ]; then
+    echo "pdf2epub: no PDFs found" >&2
+    return 1
+fi
+
+# The GPU when there is one (CPU works too, many times slower).
+local -a gpu
+command -v nvidia-smi >/dev/null 2>&1 && gpu=(--gpus all)
+mkdir -p "$cache"
+
+local pdf dir base epub
+local -a extra
+for pdf in "${pdfs[@]}"; do
+    dir=$(cd "$(dirname "$pdf")" && pwd)
+    base=$(basename "$pdf")
+    epub="$dir/${base%.[Pp][Dd][Ff]}.epub"
+    if [ -f "$epub" ]; then
+        echo "pdf2epub: already exists, skipping: $epub"
+        continue
+    fi
+    echo "pdf2epub: $pdf -> $epub"
+    if [ -n "$fast" ]; then
+        docker run --rm --user "$(id -u):$(id -g)" \
+            -e QT_QPA_PLATFORM=offscreen \
+            -v "$dir:/downloads" \
+            --entrypoint ebook-convert \
+            "$calibre" \
+            "/downloads/$base" "/downloads/$(basename "$epub")" \
+            || echo "pdf2epub: FAILED: $pdf" >&2
+        continue
+    fi
+    extra=()
+    [ -n "$pages" ] && extra+=(--pages "$pages")
+    [ -n "$ocr" ] && extra+=(--force-ocr)
+    # Marker writes its font and models to the cache, not into the image.
+    docker run --rm "${gpu[@]}" --user "$(id -u):$(id -g)" \
+        -e HOME=/cache -e MODEL_CACHE_DIR=/cache/models \
+        -e FONT_DIR=/cache/fonts -e FONT_PATH=/cache/fonts/GoNotoCurrent-Regular.ttf \
+        -e PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
+        -v "$cache:/cache" -v "$scripts:/scripts:ro" -v "$dir:/work" \
+        pytools:marker python /scripts/pdf2epub.py "/work/$base" "${extra[@]}" \
+        || echo "pdf2epub: FAILED: $pdf" >&2
+done

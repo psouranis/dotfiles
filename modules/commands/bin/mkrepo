@@ -1,0 +1,106 @@
+#!/usr/bin/env zsh
+# Create a repo on GitHub and on Gitea, and push this folder to both.
+# Usage: mkrepo [name] [--public]
+#
+# Description:
+#   Run it inside the project's folder, or give a name to start a new one
+#   in ./<name> (you're left inside it). It creates the repo on both sites,
+#   runs git init if needed, and adds one remote, origin, that fetches from
+#   Gitea and pushes to both: from then on a plain `git push` updates both.
+#   Commits already there are pushed. It stops if the folder already has an
+#   origin, and refuses home or a folder that holds other repos (it
+#   would swallow them). Needs GITHUB_TOKEN and GITEA_TOKEN, exported in ~/.zshenv.local
+#   (GitHub's, if fine-grained: Repository access "All repositories" and
+#   Administration "Read and write"). A repo that already exists on a site
+#   is reused, so a run that failed halfway can simply be run again; any
+#   other error is printed as the site gave it.
+#
+# Arguments:
+#   [name]      the repo's name; default: this folder's name. When you
+#               aren't in a folder of that name, ./<name> is made and used
+#   --public    public on both sites; default: private
+#
+# Examples:
+#   mkrepo
+#       a private repo named after this folder
+#   mkrepo dotfiles --public
+#       a public repo called dotfiles
+#   cd ~/projects && mkrepo myproject
+#       makes ~/projects/myproject, its repos, and leaves you in it
+#
+# Section: Git
+
+[[ -r "${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/server.env" ]] && source "${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/server.env"
+
+
+_mkrepo_create() {
+    # mkrepo's: create the repo on $1 (API url $2, auth header $3, JSON $4).
+    # One that already exists is fine (a re-run); any other answer is
+    # printed as the site gave it.
+    local out code msg
+    out=$(curl -sS -X POST "$2" -H "Authorization: $3" -H "Content-Type: application/json" \
+        -d "$4" -w '\n%{http_code}') || { echo "mkrepo: $1 can't be reached" >&2; return 1; }
+    code=${out##*$'\n'}
+    msg=$(print -r -- "${out%$'\n'*}" | jq -r '[.message, (.errors[]?.message)] | map(select(.)) | join(": ")' 2>/dev/null)
+    case $code in
+        201) print -r -- "$1: created" ;;
+        409|422)
+            if [[ $msg == *(already exist|exists)* ]]; then
+                print -r -- "$1: already there, using it"
+            else
+                echo "mkrepo: $1 said $code: ${msg:-no details}" >&2
+                return 1
+            fi ;;
+        *)  echo "mkrepo: $1 said $code: ${msg:-no details}" >&2
+            [[ $code == 403 && $1 == GitHub ]] &&
+                echo "  a fine-grained token needs Repository access: All, and Administration: Read and write" >&2
+            return 1 ;;
+    esac
+}
+
+local name= private=true arg
+for arg; do
+    case $arg in
+        --public) private=false ;;
+        -*) echo "mkrepo: unknown option: $arg" >&2; return 1 ;;
+        *)  name=$arg ;;
+    esac
+done
+name=${name:-${PWD:t}}
+# `mkrepo <name>` from outside it: the project is a new folder, ./<name>.
+if [[ $name != ${PWD:t} ]]; then
+    mkdir -p -- $name && builtin cd -- $name || return 1
+    print -r -- "mkrepo: in ${PWD/#$HOME/~}"
+fi
+# Never turn home, or a folder of projects, into one repo.
+if [[ $PWD == $HOME || -n $(find . -mindepth 2 -maxdepth 3 -name .git -print -quit 2>/dev/null) ]]; then
+    echo "mkrepo: ${PWD/#$HOME/~} holds other repos: run it inside the project's folder, or give a name" >&2
+    return 1
+fi
+if [[ -z $GITHUB_TOKEN || -z $GITEA_TOKEN ]]; then
+    echo "mkrepo: export GITHUB_TOKEN and GITEA_TOKEN in ~/.zshenv.local" >&2
+    return 1
+fi
+if git remote get-url origin &>/dev/null; then
+    echo "mkrepo: this folder already has an origin remote" >&2
+    return 1
+fi
+local gh_user=${GITHUB_USER:?set GITHUB_USER in ~/.config/dotfiles/server.env}
+local gitea_api=${GITEA_API:?set GITEA_API in ~/.config/dotfiles/server.env}
+local gitea_org=${GITEA_ORG:?set GITEA_ORG in ~/.config/dotfiles/server.env}
+local gitea_ssh=${GITEA_SSH:?set GITEA_SSH in ~/.config/dotfiles/server.env}
+
+_mkrepo_create GitHub https://api.github.com/user/repos "Bearer $GITHUB_TOKEN" \
+    "{\"name\":\"$name\",\"private\":$private}" || return 1
+_mkrepo_create Gitea "$gitea_api/orgs/$gitea_org/repos" "token $GITEA_TOKEN" \
+    "{\"name\":\"$name\",\"private\":$private}" || return 1
+
+[[ -d .git ]] || git init -b main
+git remote add origin "$gitea_ssh/$name.git"
+git remote set-url --add --push origin "$gitea_ssh/$name.git"
+git remote set-url --add --push origin "git@github.com:$gh_user/$name.git"
+if git rev-parse HEAD &>/dev/null; then
+    git push -u origin HEAD
+else
+    print -r -- "mkrepo: ready. Add files and commit, then: git push -u origin main"
+fi

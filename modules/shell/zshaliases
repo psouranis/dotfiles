@@ -1,0 +1,31 @@
+# Aliases, listed by `status` when it is installed. A comment block starts a
+# section (its first line is the title); a trailing "# note" is the alias's
+# description. An alias for a tool that may not be installed yet starts with a
+# `(( $+commands[tool] )) &&` guard.
+#
+# Personal/server aliases live in ~/.zshaliases.server (optional component).
+
+# Shell
+# The better tools take over the old names (the originals: `command ls`,
+# `command top`, `command df`).
+(( $+commands[eza] )) || alias ls="ls --color"
+(( $+commands[eza] )) && alias ls="eza --group-directories-first"    # eza: folders first, colours
+(( $+commands[eza] )) && alias ll="eza -l --git --group-directories-first --time-style=long-iso"   # long list, with each file's git status
+(( $+commands[eza] )) && alias lt="eza -T -L 2 --group-directories-first"   # tree, 2 levels (lt -L 4 for more)
+(( $+commands[btop] )) && alias top="btop"    # CPU, memory, disks, network
+(( $+commands[duf] )) && alias df="duf"       # free space per disk, as a table
+(( $+commands[bat] )) && alias cat="bat"      # cat with syntax colours and line numbers
+(( $+commands[hx] )) && alias edit="hx"       # edit <file>: open it in Helix
+(( $+commands[hx] )) && alias nano="hx"       # the old name for edit
+alias sd='cd ~ && cd $(find * -type d | fzf)'   # pick a folder under ~ with fzf, cd there
+alias ff="fzf_parent"                         # pick a file with fzf, cd to its folder
+alias cf="clipcopy"                           # cf <file>: copy the whole file to the clipboard (or: command | cf)
+alias dotfiles='hx "${DOTFILES_DIR:-$HOME/.dotfiles}"'   # edit this dotfiles repo
+
+# History
+alias forgetone="head -n -2 ~/.zsh_history > ~/.zsh_history.tmp && mv ~/.zsh_history.tmp ~/.zsh_history && zsh"    # drop the last command from the history
+alias forgetfive="head -n -6 ~/.zsh_history > ~/.zsh_history.tmp && mv ~/.zsh_history.tmp ~/.zsh_history && zsh"   # drop the last five
+
+# Docker
+unalias dps dpsa 2>/dev/null || true   # oh-my-zsh's aliases were plain docker ps; dps is a script in ~/.local/bin
+(( $+commands[dps] )) && alias dpsa="dps -a"   # every container, running or stopped, nicely

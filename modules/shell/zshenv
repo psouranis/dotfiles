@@ -1,0 +1,37 @@
+# Personal zsh environment (dotfiles repo; installed by install.sh as a
+# symlink into the repo, so DOTFILES_DIR resolves to the repo itself).
+# Machine-local settings go in ~/.zshrc.local, secrets in ~/.zshenv.local.
+#
+# .zshenv is read by *every* zsh, including non-interactive ones. Environment
+# that a tool must see when it spawns a shell belongs here, not in ~/.zshrc:
+# .zshrc is interactive-only, so an editor or language server starting
+# `zsh -c ...` never sees anything exported there.
+
+# Resolve the dotfiles repo from this file's real path (we are a symlink).
+if [[ -z ${DOTFILES_DIR:-} ]]; then
+    DOTFILES_DIR=${${(%):-%x}:A:h:h}
+fi
+export DOTFILES_DIR
+
+# Keep $path unique. .zshenv runs again for every nested zsh, which would
+# otherwise append these entries once per level.
+typeset -U path PATH
+
+# User commands and the Go workspace: module cache and `go install` binaries.
+export GOPATH="${GOPATH:-$HOME/.go}"
+path+=("$HOME/.local/bin" "/usr/local/go/bin" "$GOPATH/bin")
+
+# harn reads its catalog from this repo when the harnesser component is in
+# use. Generated profiles land in ~/.harnesser/opencode/<id> and are not
+# versioned.
+if [[ -d "$DOTFILES_DIR/modules/harnesser/catalog" ]]; then
+    export HARNESSER_CATALOG_DIR="$DOTFILES_DIR/modules/harnesser/catalog"
+    export HARNESSER_OPENCODE_CONFIG_DIR="$HARNESSER_CATALOG_DIR"
+fi
+
+# Optional personal/server settings (host aliases, repo paths, API URLs).
+# The installer can create this file when the server component is selected;
+# see modules/server/server.env.example.
+[[ -r "$HOME/.config/dotfiles/server.env" ]] && source "$HOME/.config/dotfiles/server.env"
+
+export PATH

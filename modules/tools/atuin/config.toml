@@ -1,0 +1,10 @@
+# Atuin history search config (installed at ~/.config/atuin/config.toml).
+# Local only: no account, no sync, no update check.
+auto_sync = false
+update_check = false
+sync_address = ""
+style = "compact"
+inline_height = 20
+# enter puts the command on the prompt; it runs on a second enter
+enter_accept = false
+filter_mode = "global"

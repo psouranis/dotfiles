@@ -1,0 +1,33 @@
+[Default Applications]
+text/plain=org.gnome.TextEditor.desktop
+application/json=code.desktop
+text/markdown=org.gnome.TextEditor.desktop
+x-scheme-handler/http=librewolf.desktop
+x-scheme-handler/https=librewolf.desktop
+text/html=librewolf.desktop
+application/pdf=atril.desktop
+x-scheme-handler/opencode=ai.opencode.desktop.desktop
+x-scheme-handler/codex=chatgpt.desktop
+x-scheme-handler/unsloth=unsloth-studio-handler.desktop
+x-scheme-handler/claude-cli=claude-code-url-handler.desktop
+x-scheme-handler/chrome=librewolf.desktop
+application/x-extension-htm=librewolf.desktop
+application/x-extension-html=librewolf.desktop
+application/x-extension-shtml=librewolf.desktop
+application/xhtml+xml=librewolf.desktop
+application/x-extension-xhtml=librewolf.desktop
+application/x-extension-xht=librewolf.desktop
+
+[Added Associations]
+text/markdown=code.desktop;org.gnome.TextEditor.desktop;
+application/json=code.desktop;
+application/pdf=ai.storyteller.pdfcraft.desktop;atril.desktop;
+x-scheme-handler/http=librewolf.desktop;
+x-scheme-handler/https=librewolf.desktop;
+x-scheme-handler/chrome=librewolf.desktop;
+text/html=librewolf.desktop;
+application/x-extension-htm=librewolf.desktop;
+application/x-extension-html=librewolf.desktop;
+application/x-extension-shtml=librewolf.desktop;
+application/x-extension-xhtml=librewolf.desktop;
+application/x-extension-xht=librewolf.desktop;

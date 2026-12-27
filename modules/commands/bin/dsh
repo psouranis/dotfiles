@@ -1,0 +1,42 @@
+#!/usr/bin/env zsh
+# Open a shell inside a running container, picked from a list.
+# Usage: dsh [-H] [container]
+# Instead of: docker exec -it*, docker exec -ti*, docker compose exec*
+#
+# Description:
+#   Without a name, the running containers are listed (name, image,
+#   status) to pick one with fzf. It starts bash when the image has it,
+#   otherwise sh. exit (or ctrl-d) leaves the container.
+#
+# Arguments:
+#   -H          the containers on the configured server host instead of
+#               this laptop's (uses SERVER_HOST from server.env)
+#   [container] its name; skips the list
+#
+# Examples:
+#   dsh
+#       pick one of this laptop's containers
+#   dsh -H
+#       pick one on the server
+#   dsh -H jellyfin
+#       straight into the server's jellyfin
+#
+# Section: Docker
+
+_dpick() {
+    # dsh / dlogs: pick a running container with fzf; prints its name.
+    "$@" ps --format '{{.Names}}\t{{.Image}}\t{{.Status}}' | column -t -s $'\t' |
+        fzf --prompt='container ❯ ' --height=40% --layout=reverse --preview-window=hidden |
+        awk '{ print $1 }'
+}
+
+[[ -r "${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/server.env" ]] && source "${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/server.env"
+local -a dk=(docker)
+if [[ $1 == (-H|--server) ]]; then
+    : "${SERVER_HOST:?set SERVER_HOST in ~/.config/dotfiles/server.env}"
+    dk=(docker -H "ssh://$SERVER_HOST")
+    shift
+fi
+local name=${1:-$(_dpick $dk)}
+[[ -n $name ]] || return 0
+$dk exec -it $name sh -c 'command -v bash >/dev/null && exec bash || exec sh'

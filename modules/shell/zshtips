@@ -1,0 +1,326 @@
+# Tips: the keys, plugins and tools worth using every day, listed by `status`
+# as "useful", right after your own commands. A comment block starts a
+# section; `tip <name>` starts a tip, and the lines indented under it are
+# its manual, as in the dotfiles' scripts: a summary, "Usage:", "Instead of:" (what
+# you'd otherwise type: typing it shows a hint naming this one), then
+# Description:, Keys:, Examples:.
+
+# Keys
+tip ctrl-r
+  Search everything you've ever typed (atuin), and run it again.
+  Usage: ctrl-r, type any part of the command, enter
+  Instead of: history, fc -l*
+
+  Description:
+    Every command you've run on this laptop, newest first, with the folder
+    it ran in, when, how long it took and whether it failed. Kept in a
+    local database (~/.local/share/atuin): no account, nothing leaves the
+    laptop. Enter puts the command on your prompt; enter again runs it.
+
+  Keys:
+    ctrl-r      again: search all / this session / this folder only
+    up, down    move through the matches
+    esc         back to the prompt, unchanged
+
+  Examples:
+    ctrl-r, then: docker compose
+        your recent docker compose commands, newest first
+    atuin stats
+        the commands you use most
+
+tip ctrl-t
+  Put a file's path on the prompt, picked with fzf.
+  Usage: type a command, then ctrl-t, pick, enter
+
+  Description:
+    Lists every file below the current folder (hidden ones too, not
+    .git's), with a preview of the highlighted one. Tab marks several.
+
+  Examples:
+    hx <ctrl-t>
+        open a file whose name you only half remember
+    cp <ctrl-t> ~/Desktop/
+        copy it without typing its path
+
+tip alt-c
+  Jump into any folder below this one, picked with fzf.
+  Usage: alt-c, type part of the folder's name, enter
+  Instead of: sd
+
+  Description:
+    The pane shows the highlighted folder's tree. For a folder you've been
+    to before, anywhere, `cd <part of its name>` is quicker (see cd).
+
+  Examples:
+    alt-c, then: dotfiles
+        straight into the dotfiles repo
+
+tip esc-esc
+  Put sudo in front of the command line, or of the last command.
+  Usage: esc esc
+
+  Description:
+    "Permission denied"? Press esc twice: an empty prompt gets the last
+    command back with sudo in front; a half-typed one gets sudo added.
+    Twice again takes it away. (oh-my-zsh's sudo plugin.)
+
+  Examples:
+    apt install btop, then esc esc, enter
+        the same, with sudo
+
+tip docker-tab
+  Complete container, image and command names after docker.
+  Usage: docker <tab>, docker logs <tab>, docker exec -it <tab>
+
+  Description:
+    Tab after docker lists its commands; after one that takes a container
+    or an image, it lists those (oh-my-zsh's docker plugin). For the two
+    you'll use most, dsh and dlogs pick the container for you.
+
+# Helix and Yazi
+tip hx
+  Helix, the editor: select first, then act on the selection.
+  Usage: hx [file|folder]   (aliases: edit, nano)
+
+  Description:
+    Forgot a key? F4 lists the ones worth knowing, F1 searches every
+    command, and Space (then wait) shows a menu. hx --tutor teaches the
+    basics in half an hour.
+
+  Keys:
+    F1 / F4     search every command / the short key list
+    ctrl-p      open a file by name; Space / searches inside all files
+    x, ctrl-c   copy the line (ctrl-x cut, ctrl-v paste)
+    ctrl-/      comment or uncomment; alt-up, alt-down move the line
+    gw          jump to any word on screen; ctrl-o jumps back
+    Space a     fixes for the problem under the cursor
+    F5          reload files something else changed (an agent, git)
+    ctrl-y      pick a file in Yazi
+
+  Examples:
+    hx .
+        pick a file in this folder
+    hx notes.md:12
+        open it on line 12
+
+tip yazi
+  Yazi, the file manager in the terminal: previews, bulk rename, search.
+  Usage: y [folder]
+
+  Description:
+    Start it with y, and the shell follows you to the folder you quit in.
+
+  Keys:
+    ?           every key, searchable
+    enter       open the folder, or the file in Helix
+    F2          find files as you type; F filters this folder
+    space       select; y copy, x cut, p paste, d to the trash, r rename
+    g r / g l   the repo's root / lazygit here
+    T           preview full screen, and back
+    !           a shell here (exit comes back)
+    q / Q       quit into this folder / quit and stay where you were
+
+  Examples:
+    y ~/projects
+        browse from ~/projects
+
+# Files and folders
+tip cd
+  Jump to a folder by part of its name: cd learns where you go (zoxide).
+  Usage: cd <part of a name> | cdi [name]
+
+  Description:
+    cd is zoxide: a real path works as always; a word that isn't one jumps
+    to the folder you use most that matches it. Several words narrow it
+    down. cdi picks among the matches with fzf.
+
+  Examples:
+    cd self
+        ~/projects/self-hosted, once you've been there
+    cd shared work
+        ~/projects/workstation
+    cdi proj
+        choose among every folder matching "proj"
+
+tip eza
+  ls with colours, git status, readable sizes and a tree view.
+  Usage: ls | ll | lt   (aliases), or eza [options] [folder]
+  Instead of: tree
+
+  Description:
+    ls is eza already (folders first). ll is the long list, with each
+    file's git status; lt is a tree. `command ls` is the old ls.
+
+  Examples:
+    ll
+        long list: permissions, size, date, git status
+    lt -L 3 ~/projects
+        tree, three levels deep
+    eza -l --sort=size -r
+        biggest files first
+    eza -la
+        hidden files too
+
+tip fd
+  Find files by name: fast, simple, and it skips .gitignore'd ones.
+  Usage: fd [pattern] [folder]
+  Instead of: find
+
+  Description:
+    The pattern matches anywhere in the name (a regex); no -name, no
+    quotes. Hidden and git-ignored files are skipped unless asked for.
+
+  Examples:
+    fd zshrc
+        every file with "zshrc" in its name, from here down
+    fd -e pdf ~/Books
+        every PDF under ~/Books
+    fd -H env
+        hidden files too
+    fd -e md -x wc -l
+        run a command on each one found
+
+tip rg
+  Search inside files (ripgrep): fast, recursive, skips .gitignore'd ones.
+  Usage: rg <text> [folder]
+  Instead of: grep -r*, grep -R*, grep -rn*
+
+  Examples:
+    rg TODO
+        every TODO below this folder, with file and line
+    rg -i 'docker compose' ~/projects
+        ignoring case
+    rg -t py import
+        Python files only
+    rg -l secret
+        only the names of the files that match
+
+tip x
+  Unpack any archive: tar, zip, 7z, rar, gz, xz, zst, deb...
+  Usage: x <archive> [archive ...]
+  Instead of: tar x*, tar -x*, unzip *, 7z x*, gunzip *, bunzip2 *, unxz *, unzstd *
+
+  Description:
+    oh-my-zsh's extract plugin: it picks the right tool from the file's
+    extension, so no flags to remember. `x -r <archive>` deletes the
+    archive once it's unpacked.
+
+  Examples:
+    x backup.tar.gz
+        unpacked, whatever the format
+    x -r photos.zip
+        unpacked, then the zip removed
+
+tip ncdu
+  See what fills a folder or a disk, and clean it up from there.
+  Usage: ncdu [folder]
+  Instead of: du
+
+  Keys:
+    up, down    move; enter opens a folder, left goes back
+    d           delete the highlighted file or folder (asks first)
+    q           quit
+
+  Examples:
+    ncdu ~
+        what takes the space in your home folder
+    ncdu -x /
+        the system disk only, not the other mounts
+
+tip duf
+  Free space on every disk, as a readable table.
+  Usage: df (alias), or duf [folder]
+
+  Examples:
+    df
+        every disk: size, used, free, and a bar
+    duf ~/Videos
+        only the disk that folder is on
+
+# Git
+tip lazygit
+  Git, full screen: stage lines, commit, branch, rebase, resolve conflicts.
+  Usage: lazygit   (inside a repo)
+  Instead of: git status, git add -p*, git add -i*, git rebase -i*, git stash*, git log --graph*, git log --oneline*
+
+  Description:
+    Panels for files, branches, commits and stashes; what you'd type a
+    dozen git commands for is a key or two. ? lists every key in the
+    panel you're in.
+
+  Keys:
+    space       stage / unstage the file (or the line, inside it)
+    c           commit
+    P / p       push / pull
+    enter       open: a file's lines, a commit's files
+    q           quit
+
+tip delta
+  Git's diffs, side by side and coloured: nothing to type, git uses it.
+  Usage: git diff | git show | git log -p
+
+  Description:
+    delta is git's pager now: every diff shows old and new side by side,
+    with line numbers and highlighting.
+
+  Keys:
+    n / N       next / previous file in a long diff
+    q           quit
+
+  Examples:
+    git diff
+        your changes, side by side
+    delta old.txt new.txt
+        compare any two files
+
+# System
+tip btop
+  CPU, memory, disks, network and processes on one screen.
+  Usage: top (alias), or btop
+
+  Keys:
+    up, down    pick a process; k kills it (asks first)
+    f           filter the processes by name
+    e           tree view: which process started which
+    esc         menu (options, themes); q quits
+
+tip command-not-found
+  Type a command you don't have: it tells you which package installs it.
+  Usage: (automatic)
+
+  Examples:
+    cowsay hi
+        Command 'cowsay' not found, but can be installed with:
+        sudo apt install cowsay
+
+tip tldr
+  Short, example-first pages for most commands.
+  Usage: tldr <command>
+
+  Description:
+    What man pages take a screen to say, as five or six ready-to-copy
+    examples. status shows them in its pane for every Linux command.
+
+  Examples:
+    tldr tar
+        the tar commands you'll actually use
+    tldr --update
+        fetch the newest pages
+
+# Projects
+tip direnv
+  A folder's environment variables, loaded when you cd in, gone when you leave.
+  Usage: put exports in the project's .envrc, then direnv allow
+  Instead of: source .env*, . .env*, source .venv/bin/activate*, . .venv/bin/activate*, source venv/bin/activate*
+
+  Description:
+    direnv runs a folder's .envrc in each shell that enters it, and undoes
+    it on the way out. A new or changed .envrc does nothing until you
+    `direnv allow` it, so a cloned repo can't run code just because you
+    cd'd in. Keep an .envrc with secrets out of git.
+
+  Examples:
+    echo 'dotenv' > .envrc && direnv allow
+        load the project's .env on the way in
+    echo 'source .venv/bin/activate' > .envrc && direnv allow
+        the Python virtualenv is on whenever you're in the project
