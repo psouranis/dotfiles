@@ -118,6 +118,8 @@ def looks_placeholder(value: str) -> bool:
     low = value.lower()
     if any(word in low for word in PLACEHOLDER_WORDS):
         return True
+    if re.fullmatch(r"[A-Z][A-Z0-9_]*_[A-Z0-9_]+", value):
+        return True
     return any(ch in value for ch in "<>${}") or "..." in value
 
 
