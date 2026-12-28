@@ -1,0 +1,82 @@
+#!/usr/bin/env zsh
+# Small miscellaneous helpers: ROT13, lecture notes, and a server shell.
+# Usage: utils r13 <text>
+#        utils lecnotes LINK OUT-DIR [SLIDES-DIR] [rctube options]
+#        utils hl [opencode|<cmd...>]
+# Instead of: a separate script for every one-off helper
+#
+# Description:
+#   r13 ROT13-encodes a string (doing it twice undoes it).
+#   lecnotes runs rctube with --llm local: YouTube captions (Whisper when
+#   there are none), slide PDFs from SLIDES-DIR, and notes by the local model.
+#   hl opens a shell on SERVER_HOST, OpenCode in its harness container, or
+#   runs a command there.
+#
+# Arguments:
+#   r13 <text>                 the text; quote it when it has spaces
+#   lecnotes LINK OUT-DIR [SLIDES-DIR] [rctube options]
+#   hl                         shell on SERVER_HOST
+#   hl opencode                OpenCode in the harness container
+#   hl <cmd...>                run a command on the server
+#
+# Examples:
+#   utils r13 'Hello world'    prints Uryyb jbeyq
+#   utils lecnotes 'https://youtu.be/...' . -n 3 --force
+#   utils hl
+#   utils hl opencode
+#   utils hl docker ps
+#
+# Section: Tools
+
+typeset -g _utils_script=${${(%):-%x}:A}
+
+_utils_help() {
+    awk 'NR == 1 { next } /^# Section:/ { exit } { sub(/^# ?/, ""); print }' "$_utils_script"
+}
+
+_utils_r13() {
+    if [[ ${1:-} == (-h|--help) ]]; then _utils_help; return 0; fi
+    if (( $# == 0 )); then
+        print -u2 -- "usage: utils r13 <text>"
+        return 2
+    fi
+    python3 -c "import codecs, sys; print(codecs.encode(sys.argv[1], 'rot_13'))" "$1"
+}
+
+_utils_lecnotes() {
+    if [[ ${1:-} == (-h|--help) ]]; then _utils_help; return 0; fi
+    if (( $# < 2 )); then
+        print -u2 -- "usage: utils lecnotes LINK OUT-DIR [SLIDES-DIR] [rctube options]"
+        return 2
+    fi
+    local link=$1 out=$2
+    shift 2
+    local -a slides
+    if [[ -n ${1:-} && $1 != -* ]]; then slides=(--slides-dir "$1"); shift; fi
+    rctube "$link" --llm local "${slides[@]}" -o "$out" "$@"
+}
+
+_utils_hl() {
+    if [[ ${1:-} == (-h|--help) ]]; then _utils_help; return 0; fi
+    local file="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/server.env"
+    [[ -r $file ]] && source "$file"
+    : "${SERVER_HOST:?set SERVER_HOST in ~/.config/dotfiles/server.env}"
+    case ${1:-} in
+        opencode) shift; ssh -t "$SERVER_HOST" docker exec -it -w /work harness opencode "$@" ;;
+        *) ssh "$SERVER_HOST" "$@" ;;
+    esac
+}
+
+_utils_main() {
+    local sub=${1:-}
+    [[ $# -gt 0 ]] && shift
+    case $sub in
+        r13) _utils_r13 "$@" ;;
+        lecnotes) _utils_lecnotes "$@" ;;
+        hl) _utils_hl "$@" ;;
+        help|-h|--help|"") _utils_help ;;
+        *) print -u2 -- "utils: unknown command: $sub (try utils help)"; return 2 ;;
+    esac
+}
+
+_utils_main "$@"
