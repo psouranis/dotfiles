@@ -1,8 +1,10 @@
 #!/usr/bin/env zsh
-# Small miscellaneous helpers: ROT13, lecture notes, and a server shell.
+# Small miscellaneous helpers: ROT13, lecture notes, server shell, PDFs to EPUB, page feeds.
 # Usage: utils r13 <text>
 #        utils lecnotes LINK OUT-DIR [SLIDES-DIR] [rctube options]
 #        utils hl [opencode|<cmd...>]
+#        utils pdf [--fast] [--ocr] [--pages A-B] <file.pdf|dir> [file.pdf|dir ...]
+#        utils rssify <page url> <item> <title>
 # Instead of: a separate script for every one-off helper
 #
 # Description:
@@ -11,6 +13,11 @@
 #   there are none), slide PDFs from SLIDES-DIR, and notes by the local model.
 #   hl opens a shell on SERVER_HOST, OpenCode in its harness container, or
 #   runs a command there.
+#   pdf converts each PDF to EPUB next to it: Marker (ML layout on the
+#   GPU, pytools:marker image) + pandoc by default; --fast uses Calibre.
+#   Existing .epub files are skipped, so re-running is safe.
+#   rssify tries a page as a feed with the self-hosted page-feeds job's own
+#   code and prints the page_feeds entry to paste in all.yml.
 #
 # Arguments:
 #   r13 <text>                 the text; quote it when it has spaces
@@ -18,6 +25,13 @@
 #   hl                         shell on SERVER_HOST
 #   hl opencode                OpenCode in the harness container
 #   hl <cmd...>                run a command on the server
+#   pdf --fast                 Calibre instead of Marker (much rougher)
+#   pdf --ocr                  OCR every page (scans, broken text layer)
+#   pdf --pages A-B            only those pages (0 is the first)
+#   pdf <file.pdf|dir>         one file, or every PDF under a folder
+#   rssify <page url> <item> <title>
+#                              CSS selector for each entry (tag, .class,
+#                              tag.class) and for its link (:scope > a or a)
 #
 # Examples:
 #   utils r13 'Hello world'    prints Uryyb jbeyq
@@ -25,6 +39,12 @@
 #   utils hl
 #   utils hl opencode
 #   utils hl docker ps
+#   utils pdf book.pdf
+#   utils pdf --pages 0-20 book.pdf
+#   utils pdf ~/Books
+#   utils pdf --fast ~/Books/one.pdf ~/More/
+#   utils rssify https://docs.python.org/3/whatsnew/index.html li.toctree-l1 ":scope > a"
+#   utils rssify https://simonwillison.net/ div.entry a
 #
 # Section: Tools
 
@@ -67,6 +87,133 @@ _utils_hl() {
     esac
 }
 
+_utils_pdf() {
+    if [[ ${1:-} == (-h|--help) ]]; then _utils_help; return 0; fi
+    local calibre="lscr.io/linuxserver/calibre@sha256:9c153bd9915c9748863e8c452426e99e23ec0a961ca351195acb3b1662b59e7b"
+    local file="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/server.env"
+    [[ -r $file ]] && source "$file"
+    local scripts="${PYTOOLS_DIR:-}/scripts"
+    local cache="$HOME/.cache/pytools/marker"
+    local fast="" ocr="" pages=""
+
+    while (( $# > 0 )); do
+        case "$1" in
+            --fast)  fast=1; shift ;;
+            --ocr)   ocr=1; shift ;;
+            --pages) pages="${2:-}"; shift 2 ;;
+            --) shift; break ;;
+            --*) print -u2 -- "utils pdf: unknown option: $1"; return 1 ;;
+            *) break ;;
+        esac
+    done
+
+    if (( $# == 0 )); then
+        print -u2 -- "usage: utils pdf [--fast] [--ocr] [--pages A-B] <file.pdf|dir> [file.pdf|dir ...]"
+        return 1
+    fi
+    if [[ -z $fast ]] && ! docker image inspect pytools:marker >/dev/null 2>&1; then
+        print -u2 -- "utils pdf: no pytools:marker image: build it from PYTOOLS_DIR (set in ~/.config/dotfiles/server.env; see server.env.example) or use --fast"
+        return 1
+    fi
+    if [[ -z $fast ]] && [[ ! -r $scripts/pdf2epub.py ]]; then
+        print -u2 -- "utils pdf: missing $scripts/pdf2epub.py — set PYTOOLS_DIR in ~/.config/dotfiles/server.env (or use --fast)"
+        return 1
+    fi
+
+    local -a pdfs
+    local arg f
+    for arg in "$@"; do
+        if [[ -d $arg ]]; then
+            while IFS= read -r -d '' f; do
+                pdfs+=("$f")
+            done < <(find "$arg" -type f -iname '*.pdf' -print0)
+        elif [[ -f $arg ]]; then
+            case "$arg" in
+                *.[Pp][Dd][Ff]) pdfs+=("$arg") ;;
+                *) print -u2 -- "utils pdf: not a PDF, skipping: $arg" ;;
+            esac
+        else
+            print -u2 -- "utils pdf: not found, skipping: $arg"
+        fi
+    done
+
+    if (( ${#pdfs[@]} == 0 )); then
+        print -u2 -- "utils pdf: no PDFs found"
+        return 1
+    fi
+
+    # The GPU when there is one (CPU works too, many times slower).
+    local -a gpu
+    command -v nvidia-smi >/dev/null 2>&1 && gpu=(--gpus all)
+    mkdir -p "$cache"
+
+    local pdf dir base epub
+    local -a extra
+    for pdf in "${pdfs[@]}"; do
+        dir=$(cd "$(dirname "$pdf")" && pwd)
+        base=$(basename "$pdf")
+        epub="$dir/${base%.[Pp][Dd][Ff]}.epub"
+        if [[ -f $epub ]]; then
+            print -- "utils pdf: already exists, skipping: $epub"
+            continue
+        fi
+        print -- "utils pdf: $pdf -> $epub"
+        if [[ -n $fast ]]; then
+            docker run --rm --user "$(id -u):$(id -g)" \
+                -e QT_QPA_PLATFORM=offscreen \
+                -v "$dir:/downloads" \
+                --entrypoint ebook-convert \
+                "$calibre" \
+                "/downloads/$base" "/downloads/$(basename "$epub")" \
+                || print -u2 -- "utils pdf: FAILED: $pdf"
+            continue
+        fi
+        extra=()
+        [[ -n $pages ]] && extra+=(--pages "$pages")
+        [[ -n $ocr ]] && extra+=(--force-ocr)
+        # Marker writes its font and models to the cache, not into the image.
+        docker run --rm "${gpu[@]}" --user "$(id -u):$(id -g)" \
+            -e HOME=/cache -e MODEL_CACHE_DIR=/cache/models \
+            -e FONT_DIR=/cache/fonts -e FONT_PATH=/cache/fonts/GoNotoCurrent-Regular.ttf \
+            -e PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
+            -v "$cache:/cache" -v "$scripts:/scripts:ro" -v "$dir:/work" \
+            pytools:marker python /scripts/pdf2epub.py "/work/$base" "${extra[@]}" \
+            || print -u2 -- "utils pdf: FAILED: $pdf"
+    done
+}
+
+_utils_rssify() {
+    if [[ ${1:-} == (-h|--help) ]]; then _utils_help; return 0; fi
+    local file="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/server.env"
+    [[ -r $file ]] && source "$file"
+
+    if (( $# != 3 )); then
+        print -u2 -- "usage: utils rssify <page url> <item> <title>"
+        return 1
+    fi
+    local page_feeds="${SERVER_REPOS:?set SERVER_REPOS in ~/.config/dotfiles/server.env}/self-hosted/roles/jobs/files/page-feeds/main.py"
+    [[ -r $page_feeds ]] || { print -u2 -- "utils rssify: not found: $page_feeds"; return 1; }
+    python3 -I - "$page_feeds" "$@" <<'EOF'
+import importlib.util, sys
+code, page_url, item, title = sys.argv[1:5]
+spec = importlib.util.spec_from_file_location("page_feeds", code)
+pf = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(pf)
+page = {"name": page_url, "url": page_url, "item": item, "title": title}
+try:
+    found = pf.entries(pf.fetch(page_url), page)
+except Exception as e:
+    sys.exit(f"utils rssify: {e}")
+print(f"{len(found)} entries")
+for t, link in found[:10]:
+    print(f"  - {t[:90]}\n    {link}")
+if not found:
+    sys.exit("utils rssify: the selectors matched nothing")
+print("\nIn the self-hosted repo's all.yml, page_feeds:")
+print(f'  - name: "<a name>"\n    url: "{page_url}"\n    item: "{item}"\n    title: "{title}"\n    category: "Feed"')
+EOF
+}
+
 _utils_main() {
     local sub=${1:-}
     [[ $# -gt 0 ]] && shift
@@ -74,6 +221,8 @@ _utils_main() {
         r13) _utils_r13 "$@" ;;
         lecnotes) _utils_lecnotes "$@" ;;
         hl) _utils_hl "$@" ;;
+        pdf) _utils_pdf "$@" ;;
+        rssify) _utils_rssify "$@" ;;
         help|-h|--help|"") _utils_help ;;
         *) print -u2 -- "utils: unknown command: $sub (try utils help)"; return 2 ;;
     esac

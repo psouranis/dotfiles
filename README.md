@@ -20,7 +20,7 @@ the installer and by the command itself.
 | --- | --- | --- |
 | `~/.gitconfig.local` | `user.name`, `user.email`; optional `credential.helper`, `core.hooksPath`, `hooks.gitea` | `git` component; prompted interactively, or set `GIT_NAME`/`GIT_EMAIL` |
 | `~/.config/dotfiles/server.env` | `SERVER_HOST` | `utils hl`, `dock ps/logs/sh -H`, SFTP desktop bookmark |
-| | `SERVER_REPOS` | `rssify` |
+| | `SERVER_REPOS` | `utils rssify` |
 | | `ML_WORKSPACE_REPO`, `PYTOOLS_DIR`, `OVERLEAF_URL` | optional server aliases (`mlup`, `pdfd`, `ov`) |
 | | `GITHUB_USER`, `GITEA_API`, `GITEA_ORG`, `GITEA_SSH` | `repo new`, `repo both` |
 | `~/.zshenv.local` | `GITHUB_TOKEN`, `GITEA_TOKEN` | `repo new`, `repo both`; **never commit** |
