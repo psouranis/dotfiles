@@ -75,7 +75,7 @@ tip docker-tab
   Description:
     Tab after docker lists its commands; after one that takes a container
     or an image, it lists those (oh-my-zsh's docker plugin). For the two
-    you'll use most, dsh and dlogs pick the container for you.
+    you'll use most, dock sh and dock logs pick the container for you.
 
 # Helix and Yazi
 tip hx

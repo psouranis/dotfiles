@@ -1,0 +1,61 @@
+#!/usr/bin/env zsh
+# Network helpers: list listening ports, or share a folder over HTTP on the tailnet.
+# Usage: net ports [text]
+#        net serve [port] [folder]
+# Instead of: ss, netstat*, lsof -i*, python3 -m http.server*, python -m http.server*
+#
+# Description:
+#   `net ports` lists every listening port with its program; a search text
+#   filters the lines. `net serve` starts a read-only web page of a folder,
+#   reachable only over Tailscale (or 127.0.0.1 when Tailscale is off);
+#   open the printed address on another device, ctrl-c stops it.
+#
+# Arguments:
+#   ports [text]              filter by port or program name
+#   serve [port] [folder]     default port 8000 and the current folder
+#
+# Examples:
+#   net ports
+#       everything that's listening
+#   net ports 8000
+#       is anything on port 8000?
+#   net serve
+#       share this folder on port 8000
+#   net serve 9000 ~/Downloads
+#       share Downloads on port 9000
+#
+# Section: Network
+
+typeset -g _script=${${(%):-%x}:A}
+_net_help() {
+    awk 'NR == 1 { next } /^# Section:/ { exit } { sub(/^# ?/, ""); print }' "$_script"
+}
+
+_net_ports() {
+    if [[ ${1:-} == (-h|--help) ]]; then _net_help; return 0; fi
+    {
+        print "PROTO\tADDRESS\tPROGRAM"
+        ss -tulpnH 2>/dev/null | awk '{
+            p = "-"
+            if (match($7, /\("[^"]+"/)) p = substr($7, RSTART + 2, RLENGTH - 3)
+            print $1 "\t" $5 "\t" p }' | sort -u
+    } | awk -v f="${1:-}" 'NR == 1 || index($0, f)' | column -t -s $'\t'
+}
+
+_net_serve() {
+    if [[ ${1:-} == (-h|--help) ]]; then _net_help; return 0; fi
+    local port=${1:-8000} dir=${2:-.} ip
+    ip=$(tailscale ip -4 2>/dev/null)
+    ip=${ip%%$'\n'*}
+    [[ -n $ip ]] || ip=127.0.0.1
+    print -r -- "Serving ${dir:A} at http://$ip:$port/ (and http://$HOST:$port/ by name); ctrl-c stops"
+    python3 -m http.server $port --bind $ip --directory $dir
+}
+
+case ${1:-} in
+    ports) shift; _net_ports "$@" ;;
+    serve) shift; _net_serve "$@" ;;
+    help|-h|--help) _net_help ;;
+    "") _net_help ;;
+    *) print -u2 -- "net: unknown command: $1 (try net help)"; return 2 ;;
+esac

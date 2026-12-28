@@ -1,32 +1,70 @@
 #!/usr/bin/env zsh
-# Build a Rust project's docs and open them in the browser.
-# Usage: cdoc [port]
+# Build a Rust project's docs and open them, or export them as Markdown.
+# Usage: cdoc [port]           build docs and open them in the browser
+#        cdoc md [folder]      export docs as Markdown files
 # Instead of: cargo doc --open*
 #
 # Description:
-#   Run it anywhere inside a cargo project. It builds the docs with the
-#   private items (a program's functions are all private) and its
-#   dependencies' docs, then serves them on 127.0.0.1 and opens the
-#   project's page. `cargo doc --open` hands the browser a file it
-#   can't fully read a local path (e.g. a sandboxed browser), so
-#   the page comes up unstyled with dead links; over HTTP it works.
-#   ctrl-c stops the server.
+#   Run it anywhere inside a cargo project. `cdoc` builds docs with private
+#   items and serves them over HTTP on 127.0.0.1 so links and styles work,
+#   then opens the project's page (ctrl-c stops the server). `cdoc md`
+#   writes one Markdown file per module plus an index (default docs/api),
+#   for committing and reading on Gitea or GitHub; it needs cargo-doc-md
+#   and a nightly toolchain (`rustup toolchain install --profile minimal nightly`).
 #
 # Arguments:
-#   [port]      default 8765
+#   [port]      port for the local docs server (default 8765)
+#   md [folder] export Markdown docs into folder (default docs/api)
 #
 # Examples:
 #   cd ~/projects/myapp && cdoc
 #       myapp's docs, at http://127.0.0.1:8765/myapp/
+#   cd ~/projects/myapp && cdoc md && git add docs/api
+#       refresh the Markdown docs, ready to commit
+#   cdoc md /tmp/rctube-docs
+#       somewhere else, to look at first
 #
 # Section: Rust
 
-local port=${1:-8765} manifest name
-manifest=$(cargo locate-project --workspace --message-format plain 2>/dev/null) || {
-    echo "cdoc: not inside a cargo project" >&2; return 1; }
-cargo doc --document-private-items || return
-name=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].targets[0].name')
-local url="http://127.0.0.1:$port/${name//-/_}/"
-print -r -- "Docs at $url; ctrl-c stops"
-(sleep 1; xdg-open "$url" >/dev/null 2>&1) &!
-python3 -m http.server $port --bind 127.0.0.1 --directory "${manifest:h}/target/doc" >/dev/null 2>&1
+typeset -g _script=${${(%):-%x}:A}
+_cdoc_help() {
+    awk 'NR == 1 { next } /^# Section:/ { exit } { sub(/^# ?/, ""); print }' "$_script"
+}
+
+_cdoc_md() {
+    if [[ ${1:-} == (-h|--help) ]]; then _cdoc_help; return 0; fi
+    local manifest root out
+    manifest=$(cargo locate-project --workspace --message-format plain 2>/dev/null) || {
+        echo "cdoc md: not inside a cargo project" >&2; return 1; }
+    root=${manifest:h}
+    out=${1:-$root/docs/api}
+    if [[ -d $out && -n $(ls -A "$out") && ! -f $out/index.md ]]; then
+        echo "cdoc md: $out has other files in it; give an empty or new folder" >&2; return 1
+    fi
+    (( $+commands[cargo-doc-md] )) || {
+        echo "cdoc md: needs cargo-doc-md: cargo install --locked cargo-doc-md" >&2; return 1; }
+    rustup run nightly rustc --version >/dev/null 2>&1 || {
+        echo "cdoc md: needs the nightly toolchain: rustup toolchain install --profile minimal nightly" >&2; return 1; }
+    rm -rf "$out"
+    (cd "$root" && cargo +nightly doc-md --include-private --no-deps -o "${out:A}") || return
+    print -r -- "Markdown docs in ${out:A}"
+}
+
+_cdoc_open() {
+    if [[ ${1:-} == (-h|--help) ]]; then _cdoc_help; return 0; fi
+    local port=${1:-8765} manifest name
+    manifest=$(cargo locate-project --workspace --message-format plain 2>/dev/null) || {
+        echo "cdoc: not inside a cargo project" >&2; return 1; }
+    cargo doc --document-private-items || return
+    name=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].targets[0].name')
+    local url="http://127.0.0.1:$port/${name//-/_}/"
+    print -r -- "Docs at $url; ctrl-c stops"
+    (sleep 1; xdg-open "$url" >/dev/null 2>&1) &!
+    python3 -m http.server $port --bind 127.0.0.1 --directory "${manifest:h}/target/doc" >/dev/null 2>&1
+}
+
+case ${1:-} in
+    md) shift; _cdoc_md "$@" ;;
+    help|-h|--help) _cdoc_help ;;
+    *) _cdoc_open "$@" ;;
+esac

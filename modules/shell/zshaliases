@@ -27,5 +27,5 @@ alias forgetone="head -n -2 ~/.zsh_history > ~/.zsh_history.tmp && mv ~/.zsh_his
 alias forgetfive="head -n -6 ~/.zsh_history > ~/.zsh_history.tmp && mv ~/.zsh_history.tmp ~/.zsh_history && zsh"   # drop the last five
 
 # Docker
-unalias dps dpsa 2>/dev/null || true   # oh-my-zsh's aliases were plain docker ps; dps is a script in ~/.local/bin
-(( $+commands[dps] )) && alias dpsa="dps -a"   # every container, running or stopped, nicely
+# oh-my-zsh's dps/dpsa aliases were plain docker ps; the helpers are `dock` (ps|logs|sh).
+unalias dps dpsa 2>/dev/null || true

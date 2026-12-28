@@ -1,0 +1,283 @@
+#!/usr/bin/env zsh
+# Docker helpers: list containers, follow logs, open a shell (local or server).
+# Usage: dock [ps [-H] [-a] [-s] [-i fields] [-r] [search]]
+#        dock logs [-H] [container] [lines]
+#        dock sh [-H] [container]
+# Instead of: docker ps*, docker logs*, docker exec -it*, docker compose logs*, docker compose exec*
+#
+# Description:
+#   dock groups the daily Docker commands. `dock` alone is `dock ps`.
+#   ps lists containers as cards; logs follows a container's logs; sh opens
+#   a shell inside a running container. Without a container name, logs and
+#   sh list the running containers to pick one with fzf. -H/--server uses
+#   SERVER_HOST from server.env for any subcommand.
+#
+# Arguments:
+#   ps [-a] [-s] [-i fields] [-r] [search[,search...]]
+#       -a every container; -s slim; -i fields c/p/i/m/n/s/r; -r reverse
+#   logs [container] [lines]     follow logs, default 100 old lines
+#   sh [container]               shell inside (bash when present, else sh)
+#   -H, --server                 use the configured server host
+#
+# Examples:
+#   dock                         running containers on this laptop
+#   dock ps -a                   every container, running or stopped
+#   dock ps -H nextcloud         the server's containers matching nextcloud
+#   dock logs -H nextcloud 500   follow server Nextcloud logs from 500 lines
+#   dock sh jellyfin             shell into the jellyfin container
+#   dock logs -H                 pick a server container, follow its log
+#
+# Section: Docker
+
+typeset -g _script=${${(%):-%x}:A}
+_dock_pick() {
+    "$@" ps --format '{{.Names}}\t{{.Image}}\t{{.Status}}' | column -t -s $'\t' |
+        fzf --prompt='container ❯ ' --height=40% --layout=reverse --preview-window=hidden |
+        awk '{ print $1 }'
+}
+
+_dock_help() {
+    awk 'NR == 1 { next } /^# Section:/ { exit } { sub(/^# ?/, ""); print }' "$_script"
+}
+
+_dock_source_env() {
+    local file="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/server.env"
+    [[ -r $file ]] && source "$file"
+}
+
+_dock_sh() {
+    _dock_source_env
+    if [[ ${1:-} == (-h|--help) ]]; then _dock_help; return 0; fi
+    local -a dk=(docker)
+    if [[ ${1:-} == (-H|--server) ]]; then
+        : "${SERVER_HOST:?set SERVER_HOST in ~/.config/dotfiles/server.env}"
+        dk=(docker -H "ssh://$SERVER_HOST")
+        shift
+    fi
+    local name=${1:-$(_dock_pick $dk)}
+    [[ -n $name ]] || return 0
+    $dk exec -it $name sh -c 'command -v bash >/dev/null && exec bash || exec sh'
+}
+
+_dock_logs() {
+    _dock_source_env
+    if [[ ${1:-} == (-h|--help) ]]; then _dock_help; return 0; fi
+    local -a dk=(docker)
+    if [[ ${1:-} == (-H|--server) ]]; then
+        : "${SERVER_HOST:?set SERVER_HOST in ~/.config/dotfiles/server.env}"
+        dk=(docker -H "ssh://$SERVER_HOST")
+        shift
+    fi
+    local name=${1:-$(_dock_pick $dk)}
+    [[ -n $name ]] || return 0
+    $dk logs -f --tail ${2:-100} $name
+}
+
+_dock_ps() {
+    emulate -L zsh
+    _dock_source_env
+    local -a dk=(docker)
+    local all=0 slim=0 reverse=0 include='' search=''
+    while (( $# )); do
+        case $1 in
+            -H|--server)
+                : "${SERVER_HOST:?set SERVER_HOST in ~/.config/dotfiles/server.env}"
+                dk=(docker -H "ssh://$SERVER_HOST"); shift ;;
+            -a|--all) all=1; shift ;;
+            -s|--slim) slim=1; shift ;;
+            -r|--reverse) reverse=1; shift ;;
+            -i|--include)
+                if (( $# < 2 )); then
+                    print -u2 -- 'dock ps: -i needs a field list (e.g. -i cp)'
+                    return 2
+                fi
+                include+=$2
+                shift 2 ;;
+            -i=*|--include=*) include+=${1#*=}; shift ;;
+            -h|--help) _dock_help; return 0 ;;
+            --) shift; break ;;
+            -*) print -u2 -- "dock ps: unknown option $1 (try dock help)"; return 2 ;;
+            *) search=${search:+$search,}$1; shift ;;
+        esac
+    done
+
+    local out
+    if ! out=$("${dk[@]}" ps -a --format '{{.Names}}\t{{.Image}}\t{{.Command}}\t{{.RunningFor}}\t{{.Status}}\t{{.Ports}}\t{{.State}}\t{{.ID}}'); then
+        return 1
+    fi
+
+    local bold='' reset='' dim='' green='' red='' yellow=''
+    local -a palette=('' '' '' '' '' '')
+    if [[ -t 1 && -z ${NO_COLOR:-} ]]; then
+        bold=$'\e[1m' reset=$'\e[0m' dim=$'\e[2m'
+        green=$'\e[92m' red=$'\e[91m' yellow=$'\e[93m'
+        palette=($'\e[94m' $'\e[92m' $'\e[91m' $'\e[96m' $'\e[93m' $'\e[95m')
+    fi
+
+    local -a terms=()
+    if [[ -n $search ]]; then
+        terms=("${(@s:,:)search}")
+        terms=(${terms:#})
+    fi
+
+    local -a rows=()
+    if [[ -n $out ]]; then
+        rows=("${(@f)out}")
+    fi
+
+    local fields
+    if (( slim )) || [[ -n $include ]]; then
+        fields=$include
+    else
+        fields='cimpnsr'
+    fi
+    if (( ! all )); then
+        fields=${fields//r/}
+    fi
+
+    local total=${#rows} running=0
+    local -a shown=()
+    local row name image cmd created st ports state id j
+    local -a f=()
+    local up matched t
+    for row in "${rows[@]}"; do
+        f=("${(@ps:\t:)row}")
+        name=${f[1]} image=${f[2]} cmd=${f[3]} created=${f[4]}
+        st=${f[5]} ports=${f[6]} state=${f[7]} id=${f[8]}
+        up=0
+        case $state in
+            running|paused|restarting) up=1 ;;
+        esac
+        (( up )) && running=$(( running + 1 ))
+        matched=0
+        if (( ${#terms} )); then
+            for t in "${terms[@]}"; do
+                if [[ ${name:l} == *${t:l}* ]]; then
+                    matched=1
+                    break
+                fi
+            done
+        else
+            matched=1
+        fi
+        (( matched )) || continue
+        (( all || up )) || continue
+        shown+=("$row")
+    done
+
+    if (( reverse )) && (( ${#shown} )); then
+        local -a rev=()
+        local i
+        for (( i = ${#shown}; i >= 1; i-- )); do
+            rev+=("${shown[$i]}")
+        done
+        shown=("${rev[@]}")
+    fi
+
+    if (( ${#terms} )); then
+        local phrase=${(j:, :)terms}
+        if (( all )); then
+            print -r -- "${bold}All containers with: \"$phrase\"${reset}"
+        else
+            print -r -- "${bold}Currently running containers with: \"$phrase\"${reset}"
+        fi
+    else
+        if (( all )); then
+            print -r -- "${bold}All docker containers${reset}"
+        else
+            print -r -- "${bold}All currently running docker containers${reset}"
+        fi
+    fi
+    print
+
+    print_field() {
+        if [[ -n $2 ]]; then
+            printf '    %s%-13s%s %s\n' "$bold" "$1" "$reset" "$2"
+        else
+            printf '    %s%-13s%s\n' "$bold" "$1" "$reset"
+        fi
+    }
+
+    local card=0
+    [[ -n $fields ]] && card=1
+    local idx=0 col scol
+    local -a plist=()
+    for row in "${shown[@]}"; do
+        idx=$(( idx + 1 ))
+        f=("${(@ps:\t:)row}")
+        name=${f[1]} image=${f[2]} cmd=${f[3]} created=${f[4]}
+        st=${f[5]} ports=${f[6]} state=${f[7]} id=${f[8]}
+        up=0
+        case $state in
+            running|paused|restarting) up=1 ;;
+        esac
+        col=${palette[$(( (idx - 1) % 6 + 1 ))]}
+        print -r -- "${col}${bold}${name}${reset}"
+        (( card )) || continue
+
+        if [[ $fields == *s* ]]; then
+            scol=''
+            case $st in
+                Up*)
+                    if [[ $st == *unhealthy* ]]; then scol=$red; else scol=$green; fi ;;
+                Exited*)
+                    if [[ $st == *'(0)'* ]]; then scol=$dim; else scol=$red; fi ;;
+                Restarting*|Created*|Paused*) scol=$yellow ;;
+                Dead*) scol=$red ;;
+            esac
+            print_field 'Status:' "${scol}${st}${reset}"
+        fi
+        if (( all )) && [[ $fields == *r* ]]; then
+            if (( up )); then
+                print_field 'State:' "${green}[ON]${reset}"
+            else
+                print_field 'State:' "${red}[OFF]${reset}"
+            fi
+        fi
+        if [[ $fields == *i* ]]; then
+            print_field 'Image:' "$image"
+        fi
+        if [[ $fields == *p* ]]; then
+            if [[ -n $ports ]]; then
+                plist=("${(@s:, :)ports}")
+                print_field 'Ports:' "${plist[1]}"
+                for (( j = 2; j <= ${#plist}; j++ )); do
+                    printf '    %-13s %s\n' '' "${plist[$j]}"
+                done
+            else
+                print_field 'Ports:' ''
+            fi
+        fi
+        if [[ $fields == *c* ]]; then
+            print_field 'Created:' "$created"
+        fi
+        if [[ $fields == *n* ]]; then
+            print_field 'Container ID:' "$id"
+        fi
+        if [[ $fields == *m* ]]; then
+            print_field 'Command:' "$cmd"
+        fi
+        print
+    done
+    (( card )) || print
+
+    printf '%-20s %d\n' 'Total containers:' "$total"
+    printf '%-20s %d\n' 'Total running:' "$running"
+    if (( ${#terms} )); then
+        printf '%-20s %d\n' 'Containers in search:' "${#shown}"
+    fi
+}
+
+_dock_main() {
+    local sub=${1:-ps}
+    [[ $# -gt 0 ]] && shift
+    case $sub in
+        ps) _dock_ps "$@" ;;
+        logs) _dock_logs "$@" ;;
+        sh|shell) _dock_sh "$@" ;;
+        help|-h|--help) _dock_help ;;
+        *) print -u2 -- "dock: unknown command: $sub (try dock help)"; return 2 ;;
+    esac
+}
+
+_dock_main "$@"

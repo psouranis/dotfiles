@@ -129,14 +129,16 @@ y() {
 }
 
 # Git: only the shell can step into the newly created folder afterwards.
-if (( $+commands[mkrepo] )); then
-mkrepo() {
+if (( $+commands[repo] )); then
+repo() {
     # Create a repo on GitHub and Gitea (if configured), then cd into it.
-    # Usage: mkrepo [name] [--public]
+    # Usage: repo new [name] [--public] | repo both
     # Description:
-    #   The server component's mkrepo command creates the repo on both sites;
-    #   this wrapper changes into the new folder afterwards.
-    command mkrepo "$@" || return
+    #   `repo new` creates the repo on both sites; this wrapper changes into
+    #   the new folder afterwards.
+    command repo "$@" || return
+    [[ $1 == new ]] || return 0
+    shift
     local a
     for a in "$@"; do
         [[ $a != -* ]] && { [[ -d $a ]] && builtin cd -- "$a"; break; }

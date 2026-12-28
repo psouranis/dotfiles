@@ -1,0 +1,156 @@
+#!/usr/bin/env zsh
+# Create a GitHub + Gitea repo, or make an existing repo push to both.
+# Usage: repo new [name] [--public]    create the repos and push this folder to both
+#        repo both                    add both push remotes to an existing repo
+# Instead of: repo setup by hand on GitHub/Gitea
+#
+# Description:
+#   `repo new` creates the repo on GitHub and Gitea (reusing one that already
+#   exists), initializes git if needed, and sets origin to fetch from Gitea
+#   and push to both. Give a name to start a new ./<name> folder (the shell
+#   wrapper in zshfns changes into it). `repo both` does the same for an
+#   existing repo that only has one site, and pushes the current branch.
+#   Needs GITHUB_TOKEN and GITEA_TOKEN in ~/.zshenv.local, plus GITHUB_USER,
+#   GITEA_API, GITEA_ORG and GITEA_SSH in ~/.config/dotfiles/server.env.
+#
+# Arguments:
+#   new [name] [--public]   create; default name is this folder's name, private
+#   both                    add both push remotes to the repo in this folder
+#
+# Examples:
+#   cd ~/projects && repo new myproject
+#       create ~/projects/myproject and its repos, and cd into it
+#   repo new dotfiles --public
+#       a public repo called dotfiles
+#   cd ~/projects/my-app && repo both
+#       make an existing GitHub-only repo push to Gitea too
+#
+# Section: Git
+
+typeset -g _script=${${(%):-%x}:A}
+_repo_help() {
+    awk 'NR == 1 { next } /^# Section:/ { exit } { sub(/^# ?/, ""); print }' "$_script"
+}
+
+_repo_source_env() {
+    local file="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/server.env"
+    [[ -r $file ]] && source "$file"
+}
+
+_repo_create() {
+    # Create the repo on $1 (API url $2, auth header $3, JSON $4).
+    local out code msg
+    out=$(curl -sS -X POST "$2" -H "Authorization: $3" -H "Content-Type: application/json" \
+        -d "$4" -w '\n%{http_code}') || { echo "repo: $1 can't be reached" >&2; return 1; }
+    code=${out##*$'\n'}
+    msg=$(print -r -- "${out%$'\n'*}" | jq -r '[.message, (.errors[]?.message)] | map(select(.)) | join(": ")' 2>/dev/null)
+    case $code in
+        201) print -r -- "$1: created" ;;
+        409|422)
+            if [[ $msg == *(already exist|exists)* ]]; then
+                print -r -- "$1: already there, using it"
+            else
+                echo "repo: $1 said $code: ${msg:-no details}" >&2
+                return 1
+            fi ;;
+        *)  echo "repo: $1 said $code: ${msg:-no details}" >&2
+            [[ $code == 403 && $1 == GitHub ]] &&
+                echo "  a fine-grained token needs Repository access: All, and Administration: Read and write" >&2
+            return 1 ;;
+    esac
+}
+
+_repo_new() {
+    if [[ ${1:-} == (-h|--help) ]]; then _repo_help; return 0; fi
+    _repo_source_env
+    local name= private=true arg
+    for arg; do
+        case $arg in
+            --public) private=false ;;
+            -*) echo "repo new: unknown option: $arg" >&2; return 1 ;;
+            *) name=$arg ;;
+        esac
+    done
+    name=${name:-${PWD:t}}
+    if [[ $name != ${PWD:t} ]]; then
+        mkdir -p -- $name && builtin cd -- $name || return 1
+        print -r -- "repo: in ${PWD/#$HOME/~}"
+    fi
+    if [[ $PWD == $HOME || -n $(find . -mindepth 2 -maxdepth 3 -name .git -print -quit 2>/dev/null) ]]; then
+        echo "repo new: ${PWD/#$HOME/~} holds other repos: run it inside the project's folder, or give a name" >&2
+        return 1
+    fi
+    if [[ -z $GITHUB_TOKEN || -z $GITEA_TOKEN ]]; then
+        echo "repo new: export GITHUB_TOKEN and GITEA_TOKEN in ~/.zshenv.local" >&2
+        return 1
+    fi
+    if git remote get-url origin &>/dev/null; then
+        echo "repo new: this folder already has an origin remote" >&2
+        return 1
+    fi
+    local gh_user=${GITHUB_USER:?set GITHUB_USER in ~/.config/dotfiles/server.env}
+    local gitea_api=${GITEA_API:?set GITEA_API in ~/.config/dotfiles/server.env}
+    local gitea_org=${GITEA_ORG:?set GITEA_ORG in ~/.config/dotfiles/server.env}
+    local gitea_ssh=${GITEA_SSH:?set GITEA_SSH in ~/.config/dotfiles/server.env}
+
+    _repo_create GitHub https://api.github.com/user/repos "Bearer $GITHUB_TOKEN" \
+        "{\"name\":\"$name\",\"private\":$private}" || return 1
+    _repo_create Gitea "$gitea_api/orgs/$gitea_org/repos" "token $GITEA_TOKEN" \
+        "{\"name\":\"$name\",\"private\":$private}" || return 1
+
+    [[ -d .git ]] || git init -b main
+    git remote add origin "$gitea_ssh/$name.git"
+    git remote set-url --add --push origin "$gitea_ssh/$name.git"
+    git remote set-url --add --push origin "git@github.com:$gh_user/$name.git"
+    if git rev-parse HEAD &>/dev/null; then
+        git push -u origin HEAD
+    else
+        print -r -- "repo new: ready. Add files and commit, then: git push -u origin main"
+    fi
+}
+
+_repo_both() {
+    if [[ ${1:-} == (-h|--help) ]]; then _repo_help; return 0; fi
+    _repo_source_env
+    local url name private=true gh_user=${GITHUB_USER:?set GITHUB_USER in ~/.config/dotfiles/server.env}
+    local gitea_api=${GITEA_API:?set GITEA_API in ~/.config/dotfiles/server.env}
+    local gitea_org=${GITEA_ORG:?set GITEA_ORG in ~/.config/dotfiles/server.env}
+    local gitea_ssh=${GITEA_SSH:?set GITEA_SSH in ~/.config/dotfiles/server.env}
+    local gitea_host=${gitea_ssh#*://}
+    gitea_host=${gitea_host##*@}
+    gitea_host=${gitea_host%%[:/]*}
+    url=$(git remote get-url origin 2>/dev/null) || {
+        echo "repo both: no origin remote here (a new repo? use repo new)" >&2; return 1; }
+    if [[ -z $GITHUB_TOKEN || -z $GITEA_TOKEN ]]; then
+        echo "repo both: export GITHUB_TOKEN and GITEA_TOKEN in ~/.zshenv.local" >&2
+        return 1
+    fi
+    name=${${url:t}%.git}
+    local github_url="git@github.com:$gh_user/$name.git" gitea_url="$gitea_ssh/$name.git"
+    [[ $url == *github.com* ]] && github_url=$url
+    [[ $url == *$gitea_host* ]] && gitea_url=$url
+    local pushes=$(git remote get-url --push --all origin)
+    if [[ $pushes == *$github_url* && $pushes == *$gitea_url* ]]; then
+        print -r -- "repo both: origin already pushes to both"
+        return 0
+    fi
+    [[ $(curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" \
+        "https://api.github.com/repos/$gh_user/$name" | jq -r .private 2>/dev/null) == false ]] && private=false
+    _repo_create GitHub https://api.github.com/user/repos "Bearer $GITHUB_TOKEN" \
+        "{\"name\":\"$name\",\"private\":$private}" || return 1
+    _repo_create Gitea "$gitea_api/orgs/$gitea_org/repos" "token $GITEA_TOKEN" \
+        "{\"name\":\"$name\",\"private\":$private}" || return 1
+    git config --unset-all remote.origin.pushurl
+    git remote set-url --add --push origin "$gitea_url"
+    git remote set-url --add --push origin "$github_url"
+    print -r -- "repo both: origin fetches from $url and pushes to Gitea and GitHub"
+    git rev-parse HEAD &>/dev/null && git push -u origin HEAD
+}
+
+case ${1:-} in
+    new) shift; _repo_new "$@" ;;
+    both) shift; _repo_both "$@" ;;
+    help|-h|--help) _repo_help ;;
+    "") print -u2 -- "repo: missing command (try repo help)"; _repo_help >&2; return 2 ;;
+    *) print -u2 -- "repo: unknown command: $1 (try repo help)"; return 2 ;;
+esac
