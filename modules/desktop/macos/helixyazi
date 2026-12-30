@@ -1,0 +1,20 @@
+#!/bin/sh
+# macOS app: open Yazi in a new Ghostty window, at the latest project if any.
+# Shown as helixyazi with Helix's icon (macos/helixyazi.icns).
+set -eu
+
+# Ghostty types the command below into the user's shell, which has their PATH
+# and XDG_STATE_HOME; the recent Yazi plugin writes ~/.local/state/yazi/recent-projects.
+# /bin/sh runs the snippet so that any login shell works.
+exec osascript - "$HOME" <<'END'
+on run argv
+    set startFolder to item 1 of argv
+    set typed to " exec /bin/sh -c 'p=$(head -n1 \"${XDG_STATE_HOME:-$HOME/.local/state}/yazi/recent-projects\" 2>/dev/null); [ -d \"$p\" ] || p=$HOME; exec env YAZI_WINDOW=1 yazi \"$p\"'"
+    tell application "Ghostty"
+        set cfg to new surface configuration
+        set initial working directory of cfg to startFolder
+        set initial input of cfg to typed & linefeed
+        new window with configuration cfg
+    end tell
+end run
+END

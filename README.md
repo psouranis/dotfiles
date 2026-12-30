@@ -95,7 +95,7 @@ point `core.hooksPath` in `~/.gitconfig.local` at that folder to use them.
 | `yazi` | Yazi config, keymaps, local plugins, themes and `.ignore` |
 | `tmux` | tmux config/help, `hx-session`, `hx-tests` |
 | `tools` | Atuin, btop, htop, glow, OpenCode CLI settings |
-| `desktop` | MIME defaults, GTK bookmarks, Tiling Assistant layouts, Yazi app-menu entry |
+| `desktop` | MIME defaults, GTK bookmarks, Tiling Assistant layouts, helixyazi app entry (Linux) / ~/Applications/helixyazi.app (macOS) |
 | `commands` | All command scripts in `modules/commands/bin/` (generic + server tools) |
 | `server` | Server aliases/env; adds `shell` and `commands` |
 | `harnesser` | Personal harn catalog/profiles |
@@ -104,6 +104,45 @@ point `core.hooksPath` in `~/.gitconfig.local` at that folder to use them.
 adds `shell` and `commands`. For a company laptop, choose `core` and skip
 `server` and `harnesser`; set your work Git identity in
 `~/.gitconfig.local`.
+
+## Helix + Yazi
+
+Catppuccin Mocha for both, extra Helix themes (`:theme`), matching Yazi themes
+(`F3`), glow-rendered Markdown previews, Helix's built-in file explorer, the
+official Yazi file-picker recipe (`C-y`), language servers for Python, Rust, Go,
+TypeScript/JavaScript, C/C++, YAML, Bash, TOML, Lua, Markdown, JSON, CSS/SCSS,
+HTML and Dockerfile, formatters (ruff, prettier, shfmt, stylua, clang-format,
+taplo), debuggers for Python, Go, Rust and C/C++, git diffs with delta (`C-g`
+lazygit, `Space B` blame, `Space g` changed files), `ast-grep` for structural
+search/rewrite, and a tmux setup for panes, project sessions and tests. The
+`helixyazi` app (Linux app-menu entry or `~/Applications/helixyazi.app` on
+macOS) opens Yazi in Ghostty at the latest recent project (via the `recent`
+Yazi plugin).
+
+Usage highlights:
+
+- `Space /` search text, `Space f` files, `Space S` workspace symbols,
+  `Space a` code actions, `F2` rename symbol, `F12` definition, `F8` next
+  diagnostic, `F5`/`F6` debug.
+- `A-v` / `-` split Helix side by side / top-bottom; `A-h/j/k/l` move between
+  panes.
+- `hx-session [DIR]` opens or attaches to a tmux session for a project: Helix
+  on the left, a terminal/tests pane on the right. tmux prefix is `C-Space`;
+  `prefix ?` opens the tmux quick help, `prefix |` / `prefix -` split,
+  `prefix h/j/k/l` move, `prefix T` opens a tests window, `prefix r` reloads
+  the config. `hx-session --help` prints the same help; it is also in
+  `modules/tmux/help.txt`.
+- `hx-tests` runs the current project's tests, detected from pytest,
+  `Cargo.toml`, `go.mod`, `package.json` or a Makefile `test:` target.
+- `g w` in Yazi opens Helix rooted at the hovered/current folder (`g W` in a
+  new Ghostty window); direnv projects load their `.envrc` automatically.
+- `delta` is the git pager (configured in git), `ast-grep` is on PATH for
+  structural searches (`ast-grep run -p '...' -l python .`).
+
+Run `./install.sh` to install the dependencies (Homebrew on macOS) and copy the
+configs. On Linux, `scripts/tools.sh` (offered by the installer) downloads
+extra Helix tooling such as debuggers, formatters, linters and some language
+servers.
 
 ## Local settings (untracked)
 

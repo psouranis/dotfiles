@@ -20,7 +20,7 @@
 #   yazi       Yazi config, keymaps, local plugins, themes and .ignore
 #   tmux       tmux config/help and hx-session/hx-tests wrappers
 #   tools      Atuin, btop, htop, glow and OpenCode CLI settings
-#   desktop    Linux MIME defaults, GTK bookmarks, Tiling Assistant layouts and Yazi app-menu entry
+#   desktop    Linux MIME defaults, GTK bookmarks, Tiling Assistant layouts and helixyazi app entry (Linux) / app bundle (macOS)
 #   commands   all command scripts (modules/commands/bin/)
 #   server     server env/aliases (adds shell and commands; configured by ~/.config/dotfiles/server.env)
 #   harnesser  harn catalog/profiles (personal OpenCode profiles)
@@ -71,7 +71,7 @@ component_desc() {
         yazi) echo "Yazi config, keymaps, local plugins, themes and .ignore" ;;
         tmux) echo "tmux config/help + hx-session/hx-tests wrappers" ;;
         tools) echo "Atuin, btop, htop, glow and OpenCode CLI settings" ;;
-        desktop) echo "MIME defaults, GTK bookmarks, Tiling layouts, Yazi app-menu entry (Linux)" ;;
+        desktop) echo "MIME defaults, GTK bookmarks, Tiling layouts, helixyazi app entry (Linux) / app bundle (macOS)" ;;
         commands) echo "command scripts from modules/commands/bin/" ;;
         server) echo "server aliases/env (adds shell and commands; uses ~/.config/dotfiles/server.env)" ;;
         harnesser) echo "harn catalog/profiles" ;;
@@ -609,15 +609,36 @@ install_component_desktop() {
         fi
         write_generated "$TARGET_HOME/.config/gtk-3.0/bookmarks" "$tmp"
     fi
-    if [ "$(uname -s)" = Linux ] && have ghostty && have zsh; then
-        apps=${XDG_DATA_HOME:-$TARGET_HOME/.local/share}/applications
-        icons=${XDG_DATA_HOME:-$TARGET_HOME/.local/share}/icons/hicolor
-        copy_item "$REPO/modules/desktop/linux/yazi.desktop" "$apps/yazi.desktop"
-        copy_item "$REPO/modules/desktop/linux/yazi.png" "$icons/256x256/apps/yazi.png"
-        if [ "$DRY_RUN" = 0 ]; then
-            have update-desktop-database && update-desktop-database "$apps" >/dev/null 2>&1 || true
-            have gtk-update-icon-cache && gtk-update-icon-cache -qft "$icons" >/dev/null 2>&1 || true
+    if [ "$(uname -s)" = Linux ]; then
+        if have ghostty && have zsh; then
+            apps=${XDG_DATA_HOME:-$TARGET_HOME/.local/share}/applications
+            icons=${XDG_DATA_HOME:-$TARGET_HOME/.local/share}/icons/hicolor
+            for old in "$apps/yazi.desktop" "$icons/256x256/apps/yazi.png"; do
+                if [ -L "$old" ]; then
+                    if [ "$DRY_RUN" = 1 ]; then
+                        printf 'would remove %s\n' "$old"
+                    else
+                        rm -f -- "$old"
+                    fi
+                elif [ -e "$old" ]; then
+                    backup_path "$old"
+                fi
+            done
+            copy_item "$REPO/modules/desktop/linux/helixyazi.desktop" "$apps/helixyazi.desktop"
+            copy_item "$REPO/modules/desktop/linux/helixyazi.png" "$icons/256x256/apps/helixyazi.png"
+            if [ "$DRY_RUN" = 0 ]; then
+                have update-desktop-database && update-desktop-database "$apps" >/dev/null 2>&1 || true
+                have gtk-update-icon-cache && gtk-update-icon-cache -qft "$icons" >/dev/null 2>&1 || true
+            fi
         fi
+    elif [ "$(uname -s)" = Darwin ]; then
+        app="$TARGET_HOME/Applications/helixyazi.app"
+        run_cmd mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+        copy_item "$REPO/modules/desktop/macos/Info.plist" "$app/Contents/Info.plist"
+        copy_item "$REPO/modules/desktop/macos/helixyazi" "$app/Contents/MacOS/helixyazi"
+        run_cmd chmod +x "$app/Contents/MacOS/helixyazi"
+        copy_item "$REPO/modules/desktop/macos/helixyazi.icns" "$app/Contents/Resources/helixyazi.icns"
+        run_cmd touch "$app"
     fi
 }
 

@@ -75,7 +75,7 @@ Header:children_add(function(self)
 	return ui.Line(spans)
 end, 500, Header.RIGHT)
 
--- In the window of its own (linux/yazi.desktop), the edges get the theme's
+-- In the window of its own (linux/helixyazi.desktop), the edges get the theme's
 -- background, by the terminal's own code for it (OSC 11). Not in other
 -- terminals: there the colour would stay after Yazi quits.
 if os.getenv("YAZI_WINDOW") then

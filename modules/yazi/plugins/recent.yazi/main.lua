@@ -1,7 +1,7 @@
 -- Recent projects, like "Open Recent" in VS Code: a Git project you enter goes
 -- to the top of a list. `R` picks one, and the window from the app menu opens
--- the latest (linux/yazi.desktop). Yazi has no such list: its `Z` knows folders,
--- by how often you go there.
+-- the latest (linux/helixyazi.desktop, macos/helixyazi). Yazi has no such list:
+-- its `Z` knows folders, by how often you go there.
 
 local STATE = (os.getenv("XDG_STATE_HOME") or os.getenv("HOME") .. "/.local/state") .. "/yazi"
 local FILE = STATE .. "/recent-projects"
